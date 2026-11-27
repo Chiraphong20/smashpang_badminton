@@ -230,10 +230,12 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
             <>
               {/* LINE source toggle */}
               <button type="button" onClick={() => setSource(s => s === 'line' ? 'manual' : 'line')}
-                className={cn('w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-black text-sm text-white shadow-lg transition-all hover:scale-[1.01] active:scale-95',
-                  source === 'line' ? 'bg-[#06C755] ring-4 ring-[#06C755]/25 shadow-[#06C755]/30' : 'bg-[#06C755] shadow-[#06C755]/20')}>
+                className={cn('w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-black text-sm transition-all active:scale-95',
+                  source === 'line'
+                    ? 'bg-[#06C755]/10 text-[#06C755] border-2 border-[#06C755] ring-4 ring-[#06C755]/20'
+                    : 'bg-[#06C755] text-white border-2 border-transparent shadow-lg shadow-[#06C755]/20 hover:scale-[1.01]')}>
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 5.58 2 10c0 3.96 3.55 7.28 8.34 7.92.32.07.77.22.88.5.1.25.07.65.03.9l-.14.85c-.04.25-.2.99.87.54 1.07-.45 5.77-3.4 7.88-5.82C21.3 13.3 22 11.74 22 10c0-4.42-4.48-8-10-8z"/></svg>
-                {source === 'line' ? 'ลงชื่อจากไลน์ (กำลังใช้) — กดเพื่อกลับไปพิมพ์เอง' : 'ลงชื่อจากไลน์'}
+                {source === 'line' ? '✓ โหมดลงชื่อจากไลน์ — วางรายชื่อด้านล่าง (กดอีกครั้งเพื่อพิมพ์เอง)' : 'ลงชื่อจากไลน์'}
               </button>
               {source === 'manual' ? (
                 <div className="bg-primary/5 rounded-2xl p-4 text-xs space-y-1">
