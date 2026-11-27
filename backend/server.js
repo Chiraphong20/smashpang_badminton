@@ -6,7 +6,7 @@ import { hashPin, verifyPin, issueToken, requireGroupAuth, requireOwnerRole, log
 import { auth, me, admin, publicConfig } from './users.js';
 import { listings, mountGroupListing } from './listings.js';
 import { ensureSignupTables, mountPublicSignup, mountGroupSignup } from './signup.js';
-import { ensurePlans, gateState, mountGroupPlan, effectivePlan } from './plans.js';
+import { ensurePlans, gateState, mountGroupPlan, effectivePlanForGroup } from './plans.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -66,7 +66,7 @@ pub.get('/queue', async (req, res) => {
   try {
     const [groupRows] = await pool.query('SELECT name, owner_id FROM `groups` WHERE id = ?', [gid]);
     if (groupRows.length === 0) return res.status(404).json({ error: 'group_not_found' });
-    if (!(await effectivePlan(groupRows[0].owner_id)).plan.features.queueScreen) {
+    if (!(await effectivePlanForGroup(gid)).plan.features.queueScreen) {
       return res.status(403).json({ error: 'plan_limit', message: 'แพ็กเกจของก๊วนนี้ไม่รองรับหน้าคิวสาธารณะ' });
     }
     const [states] = await pool.query(

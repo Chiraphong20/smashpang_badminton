@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { pool } from './db.js';
-import { effectivePlan } from './plans.js';
+import { effectivePlanForGroup } from './plans.js';
 
 // ลงชื่อล่วงหน้าผ่านลิงก์สาธารณะ: ครบจำนวนที่นั่งแล้วคนถัดไปเข้าคิวสำรองอัตโนมัติ (เรียงตามเวลาที่ลงชื่อ)
 export async function ensureSignupTables() {
@@ -97,8 +97,7 @@ export function mountGroupSignup(r) {
   r.put('/signup/config', wrap(async (req, res) => {
     const gid = req.params.gid;
     const b = req.body || {};
-    const [[g]] = await pool.query('SELECT owner_id FROM `groups` WHERE id = ?', [gid]);
-    const { plan } = await effectivePlan(g?.owner_id);
+    const { plan } = await effectivePlanForGroup(gid);
     if (b.open && !plan.features.signup) return res.status(403).json({ error: 'feature_disabled', message: `แพ็กเกจ "${plan.name}" ไม่รองรับการลงชื่อล่วงหน้า` });
     let capacity = Math.floor(Number(b.capacity));
     if (!Number.isFinite(capacity) || capacity < 1) return res.status(400).json({ error: 'invalid_capacity' });

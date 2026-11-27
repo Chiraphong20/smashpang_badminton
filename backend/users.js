@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import express from 'express';
 import { pool } from './db.js';
 import { hashPin, verifyPin, issueToken, issueUserToken, hashSecret, userIdFromRequest } from './auth.js';
-import { effectivePlan, usageFor, mountAdminPlans, monthStartMs } from './plans.js';
+import { effectivePlan, usageFor, sanitizeOverrides, mountAdminPlans, monthStartMs } from './plans.js';
 import { emailEnabled, sendMail } from './mailer.js';
 
 // ───────────────────────── ตั้งค่า (.env) ─────────────────────────
@@ -379,14 +379,15 @@ mountAdminPlans(admin, wrap);
 
 admin.get('/groups', wrap(async (req, res) => {
   const [rows] = await pool.query(
-    'SELECT g.id, g.name, g.status, g.created_at, u.display_name AS owner_name, u.email AS owner_email FROM `groups` g LEFT JOIN users u ON u.id = g.owner_id ORDER BY g.created_at DESC'
+    'SELECT g.id, g.name, g.status, g.created_at, u.display_name AS owner_name, u.email AS owner_email, g.feature_overrides FROM `groups` g LEFT JOIN users u ON u.id = g.owner_id ORDER BY g.created_at DESC'
   );
-  res.json(rows.map(g => ({ id: g.id, name: g.name, status: g.status, createdAt: Number(g.created_at), ownerName: g.owner_name, ownerEmail: g.owner_email })));
+  res.json(rows.map(g => ({ id: g.id, name: g.name, status: g.status, createdAt: Number(g.created_at), ownerName: g.owner_name, ownerEmail: g.owner_email, featureOverrides: sanitizeOverrides((() => { try { return JSON.parse(g.feature_overrides); } catch { return {}; } })()) })));
 }));
 
 admin.patch('/groups/:id', wrap(async (req, res) => {
-  const { status, name } = req.body || {};
+  const { status, name, featureOverrides } = req.body || {};
   const sets = []; const vals = [];
+  if (featureOverrides !== undefined) { if (!featureOverrides || typeof featureOverrides !== 'object') return res.status(400).json({ error: 'invalid_overrides' }); sets.push('feature_overrides = ?'); vals.push(JSON.stringify(sanitizeOverrides(featureOverrides))); }
   if (status !== undefined) { if (!['active', 'suspended'].includes(status)) return res.status(400).json({ error: 'invalid_status' }); sets.push('status = ?'); vals.push(status); }
   if (name !== undefined) { if (typeof name !== 'string' || !name.trim() || name.length > 100) return res.status(400).json({ error: 'invalid_name' }); sets.push('name = ?'); vals.push(name.trim()); }
   if (sets.length === 0) return res.status(400).json({ error: 'nothing_to_update' });

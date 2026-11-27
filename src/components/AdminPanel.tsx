@@ -7,7 +7,7 @@ interface APlan { id: string; name: string; price: string; isDefault: boolean; m
 const MODE_OPTS: [string, string][] = [['perGame', 'นับเกม'], ['buffet', 'บุฟเฟต์'], ['split', 'หารเท่า'], ['fun', 'สุ่มเพื่อน']];
 const FEATURE_OPTS: [keyof APlan['features'], string][] = [['listing', 'ประกาศหาสมาชิก (หน้าหาก๊วน)'], ['queueScreen', 'หน้าคิวสาธารณะ / QR'], ['signup', 'ลงชื่อล่วงหน้า (ลิงก์ลงชื่อ)'], ['promptPay', 'พร้อมเพย์ QR เก็บเงิน'], ['history', 'ประวัติและสถิติ/รายงาน'], ['products', 'สินค้า (ขนม/เครื่องดื่ม)']];
 const limitText = (n: number | null) => (n == null ? 'ไม่จำกัด' : String(n));
-interface AGroup { id: string; name: string; status: string; createdAt: number; ownerName: string | null; ownerEmail: string | null }
+interface AGroup { id: string; name: string; status: string; createdAt: number; ownerName: string | null; ownerEmail: string | null; featureOverrides: Partial<Record<keyof APlan['features'], boolean>> }
 interface Overview { users: number; pendingUsers: number; suspendedUsers: number; groups: number; suspendedGroups: number }
 
 const STATUS_LABEL: Record<string, string> = { active: 'ใช้งาน', pending: 'รอยืนยัน', suspended: 'ระงับ' };
@@ -17,6 +17,7 @@ export function AdminPanel() {
   const [tab, setTab] = useState<'groups' | 'users' | 'plans'>('groups');
   const [plans, setPlans] = useState<APlan[]>([]);
   const [editing, setEditing] = useState<APlan | 'new' | null>(null);
+  const [featGroup, setFeatGroup] = useState<AGroup | null>(null);
   const [overview, setOverview] = useState<Overview | null>(null);
   const [users, setUsers] = useState<AUser[]>([]);
   const [groups, setGroups] = useState<AGroup[]>([]);
@@ -136,6 +137,7 @@ export function AdminPanel() {
                     <td className="p-3 text-xs">{format(g.createdAt, 'dd/MM/yyyy')}</td>
                     <td className="p-3"><div className="flex flex-wrap gap-1.5">
                       <button className={btn} onClick={async () => { if (await enterGroupAsOwner(g.id)) location.href = groupUrl(g.id); }}>เข้าก๊วน</button>
+                      <button className={btn} onClick={() => setFeatGroup(g)}>ฟังก์ชัน{Object.keys(g.featureOverrides || {}).length ? ` (${Object.keys(g.featureOverrides).length})` : ''}</button>
                       <button className={btn} onClick={() => { const n = prompt('ชื่อก๊วนใหม่', g.name); if (n && n.trim()) act(`/admin/groups/${g.id}`, 'PATCH', { name: n.trim() }); }}>เปลี่ยนชื่อ</button>
                       <button className={btn} onClick={() => act(`/admin/groups/${g.id}`, 'PATCH', { status: g.status === 'active' ? 'suspended' : 'active' })}>{g.status === 'active' ? 'ระงับ' : 'ปลดระงับ'}</button>
                       <button className={`${btn} text-red-600`} onClick={() => act(`/admin/groups/${g.id}`, 'DELETE', undefined, `ลบก๊วน "${g.name}" และข้อมูลทั้งหมดถาวร? ย้อนกลับไม่ได้`)}>ลบ</button>
@@ -190,7 +192,39 @@ export function AdminPanel() {
         )}
       </div>
 
+      {featGroup && <GroupFeaturesModal group={featGroup} onClose={() => setFeatGroup(null)} onSave={async (ov) => { await act(`/admin/groups/${featGroup.id}`, 'PATCH', { featureOverrides: ov }); setFeatGroup(null); }} />}
       {editing && <PlanEditor plan={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSave={async (body) => { await act('/admin/plans', 'POST', body); setEditing(null); }} />}
+    </div>
+  );
+}
+
+// เปิด/ปิดฟังก์ชันรายก๊วน: "ตามแพ็กเกจ" = ไม่ทับ · "เปิด"/"ปิด" = ทับแพ็กเกจของเจ้าของ
+function GroupFeaturesModal({ group, onClose, onSave }: { group: AGroup; onClose: () => void; onSave: (ov: Record<string, boolean>) => void }) {
+  const [ov, setOv] = useState<Record<string, boolean | undefined>>({ ...group.featureOverrides });
+  const set = (k: string, v: string) => setOv(prev => { const n = { ...prev }; if (v === 'on') n[k] = true; else if (v === 'off') n[k] = false; else delete n[k]; return n; });
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-on-surface/50" onClick={onClose}>
+      <div className="bg-white rounded-3xl p-6 w-full max-w-md space-y-4" onClick={e => e.stopPropagation()}>
+        <div>
+          <h3 className="font-headline font-black text-lg">ฟังก์ชันของก๊วน “{group.name}”</h3>
+          <p className="text-xs font-semibold text-on-surface/50">เลือก “ตามแพ็กเกจ” เพื่อใช้ตามแพ็กเกจของเจ้าของ หรือกำหนดเปิด/ปิดเฉพาะก๊วนนี้</p>
+        </div>
+        <div className="space-y-2">
+          {FEATURE_OPTS.map(([k, label]) => (
+            <div key={k} className="flex items-center justify-between gap-3">
+              <span className="text-sm font-bold">{label}</span>
+              <select value={ov[k] === true ? 'on' : ov[k] === false ? 'off' : ''} onChange={e => set(k, e.target.value)}
+                className={`px-2 py-1.5 rounded-lg text-xs font-bold ${ov[k] === true ? 'bg-emerald-100 text-emerald-700' : ov[k] === false ? 'bg-red-100 text-red-600' : 'bg-background'}`}>
+                <option value="">ตามแพ็กเกจ</option><option value="on">เปิด</option><option value="off">ปิด</option>
+              </select>
+            </div>
+          ))}
+        </div>
+        <div className="flex justify-end gap-2">
+          <button className="px-4 py-2 rounded-xl text-sm font-bold bg-background" onClick={onClose}>ยกเลิก</button>
+          <button className="px-4 py-2 rounded-xl text-sm font-bold bg-primary text-white" onClick={() => onSave(Object.fromEntries(Object.entries(ov).filter(([, v]) => typeof v === 'boolean')) as Record<string, boolean>)}>บันทึก</button>
+        </div>
+      </div>
     </div>
   );
 }

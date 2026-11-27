@@ -64,6 +64,8 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
   const [parsed, setParsed] = useState<ParsedMember[]>([]);
   const [step, setStep] = useState<'paste' | 'confirm'>('paste');
   const [mode] = useState<'line' | 'master'>('line');
+  // วิธีใส่รายชื่อ: พิมพ์เองบรรทัดละชื่อ (ค่าเริ่มต้น) หรือวางข้อความลงชื่อจากไลน์
+  const [source, setSource] = useState<'manual' | 'line'>('manual');
   // เวลาที่เพิ่งเข้าสู่หน้ายืนยัน — ใช้กัน Enter ที่กด "ติดกันไวเกินไป" (ไม่ว่าจะกดค้างหรือกดซ้ำสองที
   // จริงๆ ก็ตาม) ไม่ให้ไปโดนเงื่อนไข "นำเข้า" ทันทีก่อนจะได้เห็นหน้าจอเปลี่ยนเป็นหน้ายืนยันเลือกมือ
   const confirmEnteredAtRef = React.useRef(0);
@@ -94,7 +96,7 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
 
   // เปิดพร้อมข้อความที่เตรียมไว้ → วิเคราะห์ทันที
   useEffect(() => {
-    if (open && initialText) { setText(initialText); handleParse(initialText); }
+    if (open && initialText) { setSource('line'); setText(initialText); handleParse(initialText); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialText]);
 
@@ -160,11 +162,12 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
     setText('');
     setParsed([]);
     setStep('paste');
+    setSource('manual');
     onClose();
   };
 
   const handleClose = () => {
-    setText(''); setParsed([]); setStep('paste');
+    setText(''); setParsed([]); setStep('paste'); setSource('manual');
     onClose();
   };
 
@@ -210,11 +213,11 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
           </div>
           <div className="flex-1">
             <h2 className="font-headline font-black text-xl">
-              {isSessionMode ? 'ลงชื่อร่วมเซสชัน (รายวัน)' : 'เพิ่มสมาชิกเข้าฐานข้อมูล'}
+              {isSessionMode ? 'เพิ่มสมาชิก (เล่นวันนี้)' : 'เพิ่มสมาชิกเข้าฐานข้อมูล'}
             </h2>
             <div className="flex gap-4 mt-1">
               <span className="text-xs font-semibold text-primary italic">
-                จากคิวไลน์ (LINE Queue)
+                {source === 'line' ? 'จากคิวไลน์ (LINE Queue)' : 'พิมพ์ชื่อได้หลายคน แล้วเลือกระดับมือในขั้นถัดไป'}
               </span>
             </div>
           </div>
@@ -225,7 +228,21 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
         <div className="flex-1 overflow-y-auto p-6 space-y-4 min-h-0">
           {step === 'paste' ? (
             <>
-              {/* Example */}
+              {/* LINE source toggle */}
+              <button type="button" onClick={() => setSource(s => s === 'line' ? 'manual' : 'line')}
+                className={cn('w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-black text-sm text-white shadow-lg transition-all hover:scale-[1.01] active:scale-95',
+                  source === 'line' ? 'bg-[#06C755] ring-4 ring-[#06C755]/25 shadow-[#06C755]/30' : 'bg-[#06C755] shadow-[#06C755]/20')}>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 5.58 2 10c0 3.96 3.55 7.28 8.34 7.92.32.07.77.22.88.5.1.25.07.65.03.9l-.14.85c-.04.25-.2.99.87.54 1.07-.45 5.77-3.4 7.88-5.82C21.3 13.3 22 11.74 22 10c0-4.42-4.48-8-10-8z"/></svg>
+                {source === 'line' ? 'ลงชื่อจากไลน์ (กำลังใช้) — กดเพื่อกลับไปพิมพ์เอง' : 'ลงชื่อจากไลน์'}
+              </button>
+              {source === 'manual' ? (
+                <div className="bg-primary/5 rounded-2xl p-4 text-xs space-y-1">
+                  <p className="font-bold text-primary text-xs">พิมพ์ชื่อบรรทัดละ 1 คน (เพิ่มได้หลายคนพร้อมกัน)</p>
+                  <p className="text-on-surface/60 font-mono">บิ๊ก</p>
+                  <p className="text-on-surface/60 font-mono">โรส</p>
+                  <p className="text-on-surface/40 italic">กด “ถัดไป” แล้วเลือกระดับมือของแต่ละคนได้เลย (พิมพ์ระดับต่อท้ายได้ เช่น โย S1)</p>
+                </div>
+              ) : (
               <div className="bg-primary/5 rounded-2xl p-4 text-xs space-y-1">
                 <p className="font-bold text-primary text-xs mb-2">
                   {mode === 'line' ? 'ตัวอย่างรายชื่อที่ระบบรองรับ' : 'ตัวอย่างรูปแบบฐานข้อมูล'}
@@ -249,6 +266,7 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
                   </>
                 )}
               </div>
+              )}
               <textarea
                 value={text}
                 onChange={e => setText(e.target.value)}
@@ -260,7 +278,7 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
                     if (text.trim()) handleParse();
                   }
                 }}
-                placeholder={mode === 'line' ? 'ก๊อปปี้รายชื่อจากไลน์มาวางที่นี่...' : 'วางชื่อและระดับมือ...'}
+                placeholder={source === 'manual' ? 'พิมพ์ชื่อ บรรทัดละ 1 คน...' : 'ก๊อปปี้รายชื่อจากไลน์มาวางที่นี่...'}
                 className="w-full h-72 px-4 py-3 bg-background rounded-2xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 resize-none"
                 autoFocus
               />
@@ -340,7 +358,7 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
           {step === 'paste' ? (
             <button onClick={() => handleParse()} disabled={!text.trim()}
               className="flex items-center gap-2 bg-primary text-white px-6 py-3 rounded-2xl font-black text-sm disabled:opacity-40 hover:scale-105 active:scale-95 transition-transform shadow-lg shadow-primary/20">
-              วิเคราะห์รายชื่อ →
+              {source === 'manual' ? 'ถัดไป: เลือกระดับมือ →' : 'วิเคราะห์รายชื่อ →'}
             </button>
           ) : (
             <button onClick={handleImport} disabled={importableIdx.length === 0 || blockedIdx.length > 0}

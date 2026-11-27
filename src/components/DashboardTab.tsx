@@ -613,6 +613,8 @@ export function AddFromSearch({ name, onAdd, onDone }: { name: string; onAdd: (n
   );
 }
 
+const SHOW_TREAT = false; // ปุ่ม "เสียน้ำให้เพื่อน" (ซ่อนไว้ชั่วคราว)
+
 export function DashboardTab({
   members, courts, snacks, paymentHistory, gameHistory,
   onAddSnack, onUpdateRank, onRemoveSnack, onUpdateSnackPrice, viewingSession, onCloseSession,
@@ -1124,10 +1126,11 @@ export function DashboardTab({
                 onClick={onImportLine}
                 className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap shadow-lg shadow-primary/20 hover:scale-105 active:scale-95 transition-all"
               >
-                <FileText size={15} className="shrink-0" /> ลงชื่อวันนี้ (ก๊อปรายชื่อไลน์)
+                <FileText size={15} className="shrink-0" /> เพิ่มสมาชิก
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md border border-white/30 text-white/80">+</span>
               </button>
-              {!isReadOnly && (
+              {/* ซ่อนปุ่ม "เสียน้ำให้เพื่อน" ไว้ชั่วคราว — เปลี่ยน SHOW_TREAT เป็น true เพื่อเปิดกลับ */}
+              {SHOW_TREAT && !isReadOnly && (
                 <button
                   onClick={() => setTreatStep('payer')}
                   disabled={todayPlayers.length < 2}

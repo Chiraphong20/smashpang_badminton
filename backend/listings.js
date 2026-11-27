@@ -1,6 +1,6 @@
 import express from 'express';
 import { pool } from './db.js';
-import { effectivePlan } from './plans.js';
+import { effectivePlanForGroup } from './plans.js';
 import { requireOwnerRole } from './auth.js';
 
 // หน้า "หาก๊วน" — เจ้าของก๊วนเปิดประกาศรับสมาชิกได้ (วัน/เวลา/สถานที่/ระดับมือ)
@@ -156,8 +156,7 @@ export function mountGroupListing(r) {
     }
     try {
       if (v.listed) {
-        const [[g]] = await pool.query('SELECT owner_id FROM `groups` WHERE id = ?', [req.params.gid]);
-        if (!(await effectivePlan(g?.owner_id)).plan.features.listing) {
+        if (!(await effectivePlanForGroup(req.params.gid)).plan.features.listing) {
           return res.status(403).json({ error: 'plan_limit', message: 'แพ็กเกจของคุณไม่รองรับการเปิดประกาศหาสมาชิก' });
         }
       }

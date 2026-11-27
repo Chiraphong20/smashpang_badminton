@@ -76,6 +76,7 @@ export async function ensurePlans() {
   };
   await addColumn('users', 'plan_id', 'plan_id VARCHAR(30) NULL');
   await addColumn('users', 'plan_expires_at', 'plan_expires_at BIGINT NULL');
+  await addColumn('groups', 'feature_overrides', 'feature_overrides TEXT NULL'); // แอดมินเปิด/ปิดฟังก์ชันรายก๊วน (ทับแพ็กเกจ)
 
   const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM plans');
   if (n === 0) {
@@ -121,6 +122,18 @@ export async function effectivePlan(ownerId) {
   return { plan: planDto(row), expiresAt, expired, owner: u };
 }
 
+// ค่าที่แอดมินตั้งทับรายก๊วน: { [feature]: true|false } — คีย์ที่ไม่มี = ตามแพ็กเกจ
+export const sanitizeOverrides = (o) => Object.fromEntries(
+  FEATURE_KEYS.filter(k => o && typeof o[k] === 'boolean').map(k => [k, o[k]]));
+
+// แพ็กเกจที่ใช้จริงของ "ก๊วน" = แพ็กเกจของเจ้าของ + ค่าที่แอดมินเปิด/ปิดทับรายก๊วน
+export async function effectivePlanForGroup(gid) {
+  const [[g]] = await pool.query('SELECT owner_id, feature_overrides FROM `groups` WHERE id = ?', [gid]);
+  const base = await effectivePlan(g?.owner_id ?? null);
+  const ov = sanitizeOverrides(parseJson(g?.feature_overrides, {}));
+  return { ...base, plan: { ...base.plan, features: { ...base.plan.features, ...ov } }, overrides: ov, ownerId: g?.owner_id ?? null };
+}
+
 export async function usageFor(ownerId) {
   if (!ownerId) return { sessionsThisMonth: 0, groups: 0 };
   const [[s]] = await pool.query('SELECT COUNT(*) AS n FROM session_usage WHERE owner_id = ? AND started_at >= ?', [ownerId, monthStartMs()]);
@@ -137,7 +150,7 @@ export const todayPlayerCount = (members) =>
 export async function gateState(gid, stateObj) {
   const [[g]] = await pool.query('SELECT owner_id FROM `groups` WHERE id = ?', [gid]);
   if (!g) return null;
-  const { plan } = await effectivePlan(g.owner_id);
+  const { plan } = await effectivePlanForGroup(gid);
 
   const [prevRows] = await pool.query("SELECT state_key, state_value FROM system_states WHERE group_id = ? AND state_key IN ('members', 'sessionMode')", [gid]);
   const prev = Object.fromEntries(prevRows.map(r => [r.state_key, parseJson(r.state_value, null)]));
@@ -175,9 +188,7 @@ export async function gateState(gid, stateObj) {
 export function mountGroupPlan(r) {
   r.get('/plan', async (req, res) => {
     try {
-      const [[g]] = await pool.query('SELECT owner_id FROM `groups` WHERE id = ?', [req.params.gid]);
-      const ownerId = g?.owner_id ?? null;
-      const { plan, expiresAt, expired } = await effectivePlan(ownerId);
+      const { plan, expiresAt, expired, ownerId } = await effectivePlanForGroup(req.params.gid);
       res.json({ plan, expiresAt, expired, usage: await usageFor(ownerId), monthStart: monthStartMs() });
     } catch (err) {
       console.error(err);
