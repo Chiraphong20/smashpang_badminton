@@ -29,6 +29,7 @@ import { QueueView } from './components/QueueView';
 import { SignupPage } from './components/SignupPage';
 import { RANK_WEIGHTS, MODE_THEME, MODE_LABELS, AutoMatchOpts, DEFAULT_AUTO_OPTS } from './types';
 import { chooseAutoPlayers } from './lib/autoMatch';
+import { mergeMembersState } from './lib/mergeMembers';
 import { useModalHotkeys } from './hooks/useModalHotkeys';
 
 type Tab = 'dashboard' | 'members' | 'courts' | 'settings' | 'logs' | 'stats';
@@ -1423,6 +1424,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
       const next = prev.filter(m => m.id !== memberId);
       return next;
     });
+    apiJson('/members/delete', { ids: [memberId] }).catch(() => {});
   };
 
   const bulkCheckIn = (memberIds: string[]) => {
@@ -1436,6 +1438,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
       const next = prev.filter(m => !memberIds.includes(m.id));
       return next;
     });
+    apiJson('/members/delete', { ids: memberIds }).catch(() => {});
   };
 
   const bulkUpdateRank = (memberIds: string[], rank: Rank) => {
@@ -1449,6 +1452,59 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
       names.forEach(n => next[n] = rank);
       return next;
     });
+  };
+
+  const mergeMembers = async (targetId: string, sourceIds: string[], finalName: string, finalRank: Rank): Promise<boolean> => {
+    const next = mergeMembersState({
+      members,
+      courts,
+      courtQueues,
+      gameHistory,
+      paymentHistory,
+      sessionHistory,
+      playerProfiles,
+      rankMemory,
+      modeConfig,
+      targetId,
+      sourceIds,
+      finalName,
+      finalRank,
+    });
+    if (!next) return false;
+    try {
+      const res = await apiJson('/members/merge', { targetId, sourceIds, targetName: finalName, targetRank: finalRank });
+      if (!res.ok) {
+        alert('รวมสมาชิกในฐานข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง');
+        return false;
+      }
+    } catch {
+      alert('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง');
+      return false;
+    }
+
+    setMembers(next.members);
+    setCourts(next.courts);
+    setCourtQueues(next.courtQueues);
+    setGameHistory(next.gameHistory);
+    setPaymentHistory(next.paymentHistory);
+    setSessionHistory(next.sessionHistory);
+    setPlayerProfiles(next.playerProfiles);
+    setRankMemory(next.rankMemory);
+    setModeConfig(next.modeConfig);
+
+    await postState({
+      ...autoSaveStateRef.current,
+      members: next.members,
+      courts: next.courts,
+      courtQueues: next.courtQueues,
+      gameHistory: next.gameHistory,
+      paymentHistory: next.paymentHistory,
+      sessionHistory: next.sessionHistory,
+      playerProfiles: next.playerProfiles,
+      rankMemory: next.rankMemory,
+      modeConfig: next.modeConfig,
+    });
+    return true;
   };
 
   const feat = plan?.plan.features;
@@ -1800,6 +1856,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                     onBulkCheckIn={bulkCheckIn}
                     onBulkRemove={bulkRemove}
                     onBulkUpdateRank={bulkUpdateRank}
+                    onMergeMembers={mergeMembers}
                   />
                 )}
                 {activeTab === 'courts' && (

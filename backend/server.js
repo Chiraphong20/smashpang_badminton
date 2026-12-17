@@ -180,6 +180,137 @@ r.post('/master', async (req, res) => {
   }
 });
 
+function mergeMemberObjects(target, source, targetId, finalName, finalRank) {
+  const balance = (Number(target.balance) || 0) + (Number(source.balance) || 0);
+  const status = balance > 0 && target.status === 'paid' ? 'resting' : target.status;
+  return {
+    ...target,
+    id: targetId,
+    name: finalName || target.name,
+    rank: finalRank || target.rank,
+    gamesPlayed: (Number(target.gamesPlayed) || 0) + (Number(source.gamesPlayed) || 0),
+    balance,
+    courtBalance: (Number(target.courtBalance) || 0) + (Number(source.courtBalance) || 0),
+    shuttleBalance: (Number(target.shuttleBalance) || 0) + (Number(source.shuttleBalance) || 0),
+    shuttleCount: (Number(target.shuttleCount) || 0) + (Number(source.shuttleCount) || 0),
+    snackBalance: (Number(target.snackBalance) || 0) + (Number(source.snackBalance) || 0),
+    snackHistory: [...(target.snackHistory || []), ...(source.snackHistory || [])].sort((a, b) => (a.time || 0) - (b.time || 0)),
+    paidCourtFee: !!(target.paidCourtFee || source.paidCourtFee),
+    totalCourt: (Number(target.totalCourt ?? target.courtBalance) || 0) + (Number(source.totalCourt ?? source.courtBalance) || 0),
+    totalShuttle: (Number(target.totalShuttle ?? target.shuttleBalance) || 0) + (Number(source.totalShuttle ?? source.shuttleBalance) || 0),
+    totalSnack: (Number(target.totalSnack ?? target.snackBalance) || 0) + (Number(source.totalSnack ?? source.snackBalance) || 0),
+    status,
+  };
+}
+
+// รวมสมาชิกซ้ำในฐานข้อมูล: ย้ายประวัติเกม/การจ่ายเงิน/สแนปช็อตเซสชันมาที่ targetId และลบ sourceIds ออกจาก members
+r.post('/members/merge', async (req, res) => {
+  const gid = req.params.gid;
+  const targetId = String(req.body?.targetId || '').trim();
+  const rawSources = Array.isArray(req.body?.sourceIds) ? req.body.sourceIds : [];
+  const sourceIds = [...new Set(rawSources.map(x => String(x || '').trim()).filter(id => id && id !== targetId))];
+  const targetName = String(req.body?.targetName || '').trim().slice(0, 100);
+  const targetRank = String(req.body?.targetRank || '').trim().slice(0, 10);
+
+  if (!targetId || sourceIds.length === 0) {
+    return res.status(400).json({ error: 'invalid_merge_params' });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    const [targetRows] = await conn.query('SELECT name, rank_tier FROM members WHERE group_id = ? AND id = ?', [gid, targetId]);
+    const finalName = targetName || targetRows[0]?.name || '';
+    const finalRank = targetRank || targetRows[0]?.rank_tier || '?';
+
+    if (finalName) {
+      await conn.query(
+        'INSERT INTO members (group_id, id, name, rank_tier, is_active) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name), rank_tier = VALUES(rank_tier)',
+        [gid, targetId, finalName, finalRank, false]
+      );
+    }
+
+    const placeholders = sourceIds.map(() => '?').join(', ');
+
+    if (finalName) {
+      await conn.query(
+        `UPDATE game_players SET member_id = ?, member_name = ?, member_rank = ? WHERE group_id = ? AND member_id IN (${placeholders})`,
+        [targetId, finalName, finalRank, gid, ...sourceIds]
+      );
+      await conn.query(
+        `UPDATE payments SET member_id = ?, member_name = ?, member_rank = ? WHERE group_id = ? AND member_id IN (${placeholders})`,
+        [targetId, finalName, finalRank, gid, ...sourceIds]
+      );
+    } else {
+      await conn.query(
+        `UPDATE game_players SET member_id = ? WHERE group_id = ? AND member_id IN (${placeholders})`,
+        [targetId, gid, ...sourceIds]
+      );
+      await conn.query(
+        `UPDATE payments SET member_id = ? WHERE group_id = ? AND member_id IN (${placeholders})`,
+        [targetId, gid, ...sourceIds]
+      );
+    }
+
+    const sourceSet = new Set(sourceIds);
+    const [sessionRows] = await conn.query(
+      'SELECT id, members_snapshot FROM sessions WHERE group_id = ? AND members_snapshot IS NOT NULL',
+      [gid]
+    );
+    for (const s of sessionRows) {
+      try {
+        const snap = JSON.parse(s.members_snapshot);
+        if (!Array.isArray(snap)) continue;
+        if (!snap.some(m => m && sourceSet.has(m.id))) continue;
+
+        const nextSnap = [];
+        let mergedTarget = snap.find(m => m && m.id === targetId) || null;
+        for (const m of snap) {
+          if (!m || m.id === targetId) continue;
+          if (!sourceSet.has(m.id)) { nextSnap.push(m); continue; }
+          mergedTarget = mergedTarget
+            ? mergeMemberObjects(mergedTarget, m, targetId, finalName || mergedTarget.name, finalRank || mergedTarget.rank)
+            : { ...m, id: targetId, name: finalName || m.name, rank: finalRank || m.rank };
+        }
+        if (mergedTarget) nextSnap.unshift({ ...mergedTarget, id: targetId, name: finalName || mergedTarget.name });
+
+        await conn.query(
+          'UPDATE sessions SET members_snapshot = ? WHERE group_id = ? AND id = ?',
+          [JSON.stringify(nextSnap), gid, s.id]
+        );
+      } catch { /* ignore malformed snapshot */ }
+    }
+
+    await conn.query(`DELETE FROM members WHERE group_id = ? AND id IN (${placeholders})`, [gid, ...sourceIds]);
+
+    await conn.commit();
+    res.json({ success: true, mergedCount: sourceIds.length });
+  } catch (err) {
+    await conn.rollback();
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  } finally {
+    conn.release();
+  }
+});
+
+// ลบสมาชิกออกจากตาราง members จริงๆ (กันเด้งกลับเมื่อโหลด /master รอบถัดไป)
+r.post('/members/delete', async (req, res) => {
+  const gid = req.params.gid;
+  const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  const ids = [...new Set(rawIds.map(x => String(x || '').trim()).filter(Boolean))];
+  if (ids.length === 0) return res.json({ success: true, deletedCount: 0 });
+  try {
+    const placeholders = ids.map(() => '?').join(', ');
+    const [result] = await pool.query(`DELETE FROM members WHERE group_id = ? AND id IN (${placeholders})`, [gid, ...ids]);
+    res.json({ success: true, deletedCount: result.affectedRows || 0 });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // PUSH SESSION DATA (End of Day Sync)
 r.post('/sync', async (req, res) => {
   const gid = req.params.gid;

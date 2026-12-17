@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { UserPlus, Trash2, ChevronRight, FileText, X, Search, UserRound, LayoutGrid, List, Camera, ChevronLeft, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { UserPlus, Trash2, ChevronRight, FileText, X, Search, UserRound, LayoutGrid, List, Camera, ChevronLeft, ChevronsLeft, ChevronsRight, GitMerge } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { RankPickerModal } from './RankPickerModal';
@@ -8,6 +8,8 @@ import { PlayerProfileModal } from './PlayerProfileModal';
 import { PlayerBadge } from './Avatar';
 import { SkillBoard } from './SkillBoard';
 import { BulkAvatarModal } from './BulkAvatarModal';
+import { MergeMembersModal } from './MergeMembersModal';
+import { findDuplicateClusters } from '../lib/mergeMembers';
 import { AddFromSearch } from './DashboardTab';
 
 interface Props {
@@ -31,6 +33,7 @@ interface Props {
   onBulkCheckIn: (ids: string[]) => void;
   onBulkRemove: (ids: string[]) => void;
   onBulkUpdateRank: (ids: string[], rank: Rank) => void;
+  onMergeMembers?: (targetId: string, sourceIds: string[], finalName: string, finalRank: Rank) => Promise<boolean>;
 }
 
 
@@ -44,7 +47,7 @@ const paidOf = (m: Member) => Math.max(0, chargedOf(m) - Math.round(m.balance));
 export function MembersTab({ 
   members, groupName = '', gameHistory = [], sessionHistory = [], profiles = {}, onSaveProfile, searchQuery, onSearch, onRemove, onAddMember, onNewMember, onImportLine, 
   onUpdateRank, onUpdateName, onAddCourt, onCheckIn,
-  onBulkCheckIn, onBulkRemove, onBulkUpdateRank
+  onBulkCheckIn, onBulkRemove, onBulkUpdateRank, onMergeMembers
 }: Props) {
   const [filter, setFilter] = useState<Filter>('all');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -54,6 +57,8 @@ export function MembersTab({
   const [showBulkRank, setShowBulkRank] = useState(false);
   const [rankPickId, setRankPickId] = useState<string | null>(null);
   const [showBulkAvatar, setShowBulkAvatar] = useState(false);
+  const [mergeInitialIds, setMergeInitialIds] = useState<string[] | null>(null);
+  const duplicateCount = React.useMemo(() => findDuplicateClusters(members).length, [members]);
   const [pageSize, setPageSize] = useState<number>(() => { try { const v = Number(localStorage.getItem('sp_members_pagesize')); return [12, 24, 48].includes(v) ? v : 12; } catch { return 12; } });
   const [page, setPage] = useState(1);
   // ตัวกรองเพิ่มเติม: กลุ่มระดับมือ (เลือกได้หลายกลุ่ม) · ยังไม่มีรูปโปรไฟล์
@@ -112,7 +117,15 @@ export function MembersTab({
             </button>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {onMergeMembers && members.length >= 2 && (
+            <button onClick={() => setMergeInitialIds([])}
+              className={cn('flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 rounded-2xl font-bold text-sm transition-all whitespace-nowrap',
+                duplicateCount > 0 ? 'bg-amber-100 text-amber-900 hover:bg-amber-200' : 'bg-on-surface/5 text-on-surface/70 hover:bg-on-surface/10')}>
+              <GitMerge size={16} /> รวมชื่อซ้ำ
+              {duplicateCount > 0 && <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">{duplicateCount}</span>}
+            </button>
+          )}
           {onSaveProfile && (
             <button onClick={() => setShowBulkAvatar(true)}
               className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-tertiary/10 text-tertiary px-5 py-3 rounded-2xl font-bold text-sm hover:bg-tertiary/20 transition-all">
@@ -345,7 +358,15 @@ export function MembersTab({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-1 justify-end">
+            <div className="flex items-center gap-2 flex-1 justify-end flex-wrap">
+              {selectedIds.length >= 2 && onMergeMembers && (
+                <button
+                  onClick={() => setMergeInitialIds(selectedIds)}
+                  className="px-4 py-2 bg-amber-500 text-white rounded-xl text-sm font-bold hover:bg-amber-400 active:scale-95 transition-all flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <GitMerge size={14} /> รวมสมาชิก
+                </button>
+              )}
               <div className="relative">
                 <button 
                   onClick={(e) => { e.stopPropagation(); setShowBulkRank(!showBulkRank); }}
@@ -398,6 +419,21 @@ export function MembersTab({
       {showBulkAvatar && onSaveProfile && (
         <BulkAvatarModal members={members} profiles={profiles} onClose={() => setShowBulkAvatar(false)}
           onSave={entries => entries.forEach(e => onSaveProfile(e.id, { ...(profiles[e.id] || {}), avatar: e.avatar }))} />
+      )}
+      {mergeInitialIds !== null && onMergeMembers && (
+        <MergeMembersModal
+          members={members}
+          gameHistory={gameHistory}
+          sessionHistory={sessionHistory}
+          profiles={profiles}
+          initialIds={mergeInitialIds}
+          onMerge={async (targetId, sourceIds, finalName, finalRank) => {
+            const ok = await onMergeMembers(targetId, sourceIds, finalName, finalRank);
+            if (ok) setSelectedIds([]);
+            return ok;
+          }}
+          onClose={() => setMergeInitialIds(null)}
+        />
       )}
       {profileId && (
         <PlayerProfileModal playerId={profileId} members={members} gameHistory={gameHistory} sessionHistory={sessionHistory}
