@@ -835,7 +835,7 @@ function GameRow({ game, onEditGame, onUndoGame, shuttlePrice }: {
   const teamA = game.players.slice(0, 2);
   const teamB = game.players.slice(2, 4);
   return (
-    <div className="bg-background border border-on-surface/5 rounded-2xl p-3 sm:p-4 flex items-center gap-4 flex-wrap">
+    <div className="bg-background border border-on-surface/5 rounded-2xl p-3 sm:p-4 flex items-center gap-x-3 sm:gap-x-4 gap-y-3 flex-wrap">
       {/* Time */}
       <div className="shrink-0 text-center">
         <p className="text-on-surface/40 text-xs font-semibold">เกม</p>
@@ -849,7 +849,7 @@ function GameRow({ game, onEditGame, onUndoGame, shuttlePrice }: {
         const box = (list: typeof teamA, label: string, tone: 'A' | 'B') => {
           const won = win === tone, lost = win !== null && win !== 'draw' && win !== tone;
           return (
-            <div className={cn('flex-1 min-w-[9rem] rounded-xl border-2 px-2.5 py-2 transition-colors',
+            <div className={cn('min-w-0 rounded-xl border-2 px-2.5 py-2 transition-colors',
               won ? 'border-emerald-400 bg-emerald-50 shadow-sm shadow-emerald-200/70' : tone === 'A' ? 'border-blue-100 bg-blue-50/60' : 'border-orange-100 bg-orange-50/60',
               lost && 'opacity-55')}>
               <p className={cn('text-[11px] font-black mb-1 flex items-center gap-1', won ? 'text-emerald-700' : tone === 'A' ? 'text-blue-600' : 'text-orange-600')}>
@@ -866,11 +866,11 @@ function GameRow({ game, onEditGame, onUndoGame, shuttlePrice }: {
           );
         };
         return (
-          <div className="flex-1 min-w-0 flex items-stretch gap-2 flex-wrap">
+          <div className="order-last basis-full sm:order-none sm:basis-0 sm:flex-1 min-w-0 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2">
             {box(teamA, 'ทีม A', 'A')}
             <span className="self-center text-on-surface/30 text-xs font-black">VS</span>
             {box(teamB, 'ทีม B', 'B')}
-            {win === 'draw' && <span className="self-center px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[11px] font-black">เสมอ</span>}
+            {win === 'draw' && <span className="col-span-3 justify-self-center px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[11px] font-black">เสมอ</span>}
           </div>
         );
       })()}
@@ -891,7 +891,7 @@ function GameRow({ game, onEditGame, onUndoGame, shuttlePrice }: {
       </div>
 
       {/* Cost */}
-      <div className="text-right shrink-0">
+      <div className="text-right shrink-0 ml-auto sm:ml-0">
         <p className="text-on-surface/45 text-xs font-semibold">ค่าลูก/คน</p>
         <p className="text-on-surface font-headline font-bold text-base">฿{game.shuttleCostPerPerson.toFixed(0)}</p>
       </div>
