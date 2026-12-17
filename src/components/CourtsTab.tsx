@@ -972,6 +972,7 @@ export function CourtsTab({
     return () => clearInterval(t);
   }, []);
   const [editingSlot, setEditingSlot] = useState<{ courtId: string; slot?: CourtQueueSlot } | null>(null);
+  const [placeMenu, setPlaceMenu] = useState<string | null>(null); // id ของคิวที่กำลังเลือกคอร์ทปลายทาง
 
   const rankOptions = [...RANKS].reverse(); // from lower to higher P+ to VIP1
 
@@ -1645,6 +1646,11 @@ export function CourtsTab({
                 </div>
 
                 <div className="flex flex-wrap gap-2 w-full lg:w-auto lg:ml-auto">
+                  <button onClick={() => setEditingSlot({ courtId: selected.id })}
+                    title="จัดคนตีต่อไปไว้ล่วงหน้า แล้วเลือกลงคอร์ทไหนก็ได้ทีหลัง"
+                    className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-black text-sm border-2 border-primary text-primary bg-white hover:bg-primary/5 active:scale-95 transition whitespace-nowrap">
+                    <Plus size={16} /> เพิ่มคิว{(courtQueues[selected.id]?.length || 0) > 0 ? ` (${courtQueues[selected.id].length})` : ''}
+                  </button>
                   {isActive ? (
                     <button onClick={() => finishCourt(selected.id)}
                       className={cn('flex-1 lg:flex-none flex items-center justify-center gap-2 text-white px-6 py-3 rounded-xl font-black text-sm shadow-lg transition-all',
@@ -1719,7 +1725,7 @@ export function CourtsTab({
             )}
 
           {/* ── Court Queue Panel ─────────────────────────────────────────── */}
-          {selected && !simple && (() => {
+          {selected && (!simple || allQueueSlots.length > 0) && (() => {
             const slots = courtQueues[selected.id] || [];
             return (
               <div>
@@ -1792,7 +1798,30 @@ export function CourtsTab({
                             </div>
 
                             {/* Actions */}
-                            <div className="flex items-center gap-1 shrink-0">
+                            <div className="flex items-center gap-1 shrink-0 relative">
+                              <button
+                                onClick={() => setPlaceMenu(placeMenu === slot.id ? null : slot.id)}
+                                className="px-2.5 py-1.5 rounded-lg text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 whitespace-nowrap"
+                                title="เอาคิวนี้ไปจัดลงคอร์ทที่เลือก (ยังไม่เริ่มเกม)"
+                              >
+                                ลงคอร์ท ▾
+                              </button>
+                              {placeMenu === slot.id && (
+                                <div className="absolute right-0 top-full mt-1 z-30 bg-white rounded-xl shadow-xl border border-on-surface/10 p-1.5 min-w-[11rem] space-y-1">
+                                  {courts.filter(c => c.status !== 'active').length === 0 && <p className="px-3 py-2 text-xs font-bold text-on-surface/40">ทุกคอร์ทกำลังแข่งอยู่</p>}
+                                  {courts.filter(c => c.status !== 'active').map(c => (
+                                    <button key={c.id}
+                                      onClick={() => {
+                                        setPlaceMenu(null);
+                                        if (c.players.some(Boolean) && !confirm(`คนที่จัดไว้ใน${c.name}จะกลับไปรอคิว แล้วใช้ผู้เล่นจากคิวนี้แทน ตกลงไหม?`)) return;
+                                        onUseQueueSlot(c.id, slot, selected.id);
+                                      }}
+                                      className="w-full text-left px-3 py-2 rounded-lg text-sm font-bold hover:bg-emerald-50 text-on-surface">
+                                      ▶ ลง{c.name}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
                               <button
                                 onClick={() => onMoveCourtQueue(selected.id, slot.id, 'up')}
                                 disabled={idx === 0}
