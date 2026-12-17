@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Users, TrendingUp, Calendar, Search, LogOut, Check, ChevronUp, ChevronDown,
-  Trash2, ShoppingCart, UserPlus, Clock, Trophy, FileText, ChevronLeft, Bolt, Banknote, X, Plus, RefreshCw, Monitor, Cloud, Upload, Download, CheckCircle2, History, Gift, BarChart3, ChevronRight
+  Trash2, ShoppingCart, UserPlus, Clock, Trophy, FileText, ChevronLeft, Bolt, Banknote, X, Plus, RefreshCw, Monitor, Cloud, Upload, Download, CheckCircle2, History, Gift, BarChart3, ChevronRight, Share2, ImageDown
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
@@ -15,8 +15,11 @@ import { PromptPayModal } from './PromptPayModal';
 import { RankPickerModal } from './RankPickerModal';
 import { ShuttleIcon } from './ShuttleIcon';
 import { useModalHotkeys } from '../hooks/useModalHotkeys';
+import { appHostLabel, copyText, downloadElementPng, formatBillText } from '../lib/share';
+import { parsePromptPayId } from '../lib/promptpay';
 
 interface Props {
+  groupName?: string;
   /** เพิ่มสมาชิกใหม่ (ใช้เมื่อค้นหาแล้วไม่เจอ) */
   onNewMember?: (name: string, rank: Rank) => boolean | void;
   members: Member[];
@@ -616,6 +619,7 @@ export function AddFromSearch({ name, onAdd, onDone }: { name: string; onAdd: (n
 const SHOW_TREAT = false; // ปุ่ม "เสียน้ำให้เพื่อน" (ซ่อนไว้ชั่วคราว)
 
 export function DashboardTab({
+  groupName,
   members, courts, snacks, paymentHistory, gameHistory,
   onAddSnack, onUpdateRank, onRemoveSnack, onUpdateSnackPrice, viewingSession, onCloseSession,
   sessionHistory, onViewSession,
@@ -626,6 +630,11 @@ export function DashboardTab({
   sessionStartDate, onOpenCourt, mode, modeConfig, courtFeePerPerson, shuttlePrice, onChangeConfig, onApplySplit, onSwitchMode, allowedModes, profiles = {}, promptPay, onChangePromptPay, canEditPromptPay = true, promptPayOn = true, productsOn = true, onChangeCourtFee, onChangeShuttlePrice, onNewMember
 }: Props) {
   const [showPayQr, setShowPayQr] = useState(false);
+  const [showBillCard, setShowBillCard] = useState(false);
+  useModalHotkeys({ onClose: () => setShowBillCard(false), enabled: showBillCard });
+  const [copiedBill, setCopiedBill] = useState(false);
+  const [exportingBill, setExportingBill] = useState(false);
+  const billCardRef = useRef<HTMLDivElement>(null);
   const [editPrice, setEditPrice] = useState(false);
   const [rankPickId, setRankPickId] = useState<string | null>(null);
   // เก็บแค่ id ไม่เก็บ snapshot ของ Member ทั้งก้อน — เดี๋ยว modal จะได้อ่านข้อมูลสดจาก currentMembers
@@ -845,6 +854,35 @@ export function DashboardTab({
     empty: courts.filter(c => courtState(c) === 'empty').length,
   };
   const recentGames = [...(viewingSession?.gameHistory || gameHistory)].sort((a, b) => b.playedAt - a.playedAt).slice(0, 6);
+  const pendingBillMembers = useMemo(
+    () => currentMembers.filter(m => m.balance > 0).sort((a, b) => b.balance - a.balance),
+    [currentMembers]
+  );
+  const billSessionDate = isReadOnly && viewingSession ? new Date(viewingSession.date) : new Date();
+  const hasPromptPay = !!(promptPayOn && promptPay?.id && parsePromptPayId(promptPay.id));
+  const handleCopyBill = async () => {
+    const text = formatBillText({
+      groupName,
+      members: currentMembers,
+      promptPay: promptPayOn ? promptPay : undefined,
+      totalPaid,
+      date: billSessionDate,
+    });
+    if (await copyText(text)) {
+      setCopiedBill(true);
+      setTimeout(() => setCopiedBill(false), 2000);
+    }
+  };
+  const handleSaveBillPng = async () => {
+    if (!billCardRef.current) return;
+    setExportingBill(true);
+    try {
+      await downloadElementPng(billCardRef.current, `smashpang-bill-${groupName || 'session'}.png`, '#eaf3ff');
+    } catch {
+      alert('บันทึกรูปไม่สำเร็จ ลองใหม่อีกครั้ง');
+    }
+    setExportingBill(false);
+  };
 
   return (
     <div className="space-y-4">
@@ -1122,6 +1160,29 @@ export function DashboardTab({
               </div>
             )}
             <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+              {todayPlayers.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleCopyBill}
+                    className={cn(
+                      'flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap transition-all border',
+                      copiedBill
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-[#06C755]/10 text-[#059642] border-[#06C755]/25 hover:bg-[#06C755]/15'
+                    )}
+                  >
+                    {copiedBill ? <><Check size={15} /> คัดลอกบิลแล้ว</> : <><Share2 size={15} /> คัดลอกบิล (LINE)</>}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowBillCard(true)}
+                    className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap bg-sky-50 text-[#1a4f9c] border border-sky-200 hover:bg-sky-100 transition-all"
+                  >
+                    <ImageDown size={15} /> แชร์รูปบิล{hasPromptPay ? ' + QR' : ''}
+                  </button>
+                </>
+              )}
               <button
                 onClick={onImportLine}
                 className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap shadow-lg shadow-primary/20 hover:scale-105 active:scale-95 transition-all"
@@ -1660,6 +1721,77 @@ export function DashboardTab({
       })()}
 
       {showPayQr && <PromptPayModal promptPay={promptPay} onChange={onChangePromptPay} canEdit={canEditPromptPay} onClose={() => setShowPayQr(false)} />}
+
+      {showBillCard && (
+        <div className="fixed inset-0 z-[200] bg-black/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onClick={() => setShowBillCard(false)}>
+          <div className="relative bg-white rounded-[2rem] w-full max-w-lg max-h-[92vh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-headline font-black text-lg">🧾 การ์ดสรุปบิลเซสชัน</h3>
+              <button onClick={() => setShowBillCard(false)} aria-label="ปิด" className="p-2 rounded-full text-on-surface/40 hover:bg-background"><X size={18} /></button>
+            </div>
+
+            <div ref={billCardRef} className="rounded-[1.75rem] p-5 space-y-4 border border-sky-200/80" style={{ background: 'linear-gradient(160deg,#eaf3ff,#ffffff 55%,#ecfdf5)' }}>
+              <div className="text-center space-y-0.5">
+                <p className="text-[11px] font-black tracking-widest text-primary/70">SMASHPANG · {format(billSessionDate, 'dd/MM/yyyy HH:mm น.')}</p>
+                <h4 className="font-headline font-black text-2xl text-primary">{groupName || 'สรุปบิลก๊วนแบดมินตัน'}</h4>
+                <p className="text-xs font-bold text-on-surface/50">{todayPlayers.length} ผู้เล่น · {totalGames} เกม</p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-2xl bg-white/90 border border-primary/10 py-2.5 px-2">
+                  <p className="text-[10px] font-bold text-on-surface/45">ยอดรวม</p>
+                  <p className="font-headline font-black text-lg text-primary">฿{totalRevenue.toLocaleString()}</p>
+                </div>
+                <div className="rounded-2xl bg-white/90 border border-emerald-200 py-2.5 px-2">
+                  <p className="text-[10px] font-bold text-emerald-700/70">รับแล้ว</p>
+                  <p className="font-headline font-black text-lg text-emerald-600">฿{totalPaid.toLocaleString()}</p>
+                </div>
+                <div className="rounded-2xl bg-white/90 border border-red-200 py-2.5 px-2">
+                  <p className="text-[10px] font-bold text-error/70">ค้างชำระ</p>
+                  <p className="font-headline font-black text-lg text-error">฿{totalPending.toLocaleString()}</p>
+                </div>
+              </div>
+
+              {pendingBillMembers.length === 0 ? (
+                <div className="rounded-2xl bg-emerald-50 border border-emerald-200 py-4 text-center">
+                  <p className="font-black text-sm text-emerald-700">✅ ทุกคนชำระครบแล้ว!</p>
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-white/95 border border-on-surface/8 p-3 space-y-1.5">
+                  <p className="text-[11px] font-black text-error">⏳ รายการค้างชำระ ({pendingBillMembers.length} คน)</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {pendingBillMembers.map(m => (
+                      <div key={m.id} className="flex items-center justify-between gap-2 rounded-xl bg-background px-2.5 py-1.5 text-xs font-bold">
+                        <span className="truncate">{m.name} <span className="text-on-surface/40">({m.rank})</span></span>
+                        <span className="font-black text-error shrink-0">฿{m.balance.toFixed(0)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {hasPromptPay && (
+                <div className="flex flex-col items-center pt-1">
+                  <PromptPayQR id={promptPay!.id} name={promptPay!.name} size={140} />
+                </div>
+              )}
+
+              <p className="text-center text-[11px] font-bold text-primary/55 pt-1">🏸 จัดระบบโดย SmashPang · {appHostLabel()}</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button type="button" onClick={handleSaveBillPng} disabled={exportingBill}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary text-white font-black text-sm shadow-lg shadow-primary/20 disabled:opacity-50">
+                <ImageDown size={16} /> {exportingBill ? 'กำลังสร้างรูป...' : 'บันทึกเป็นรูป (PNG)'}
+              </button>
+              <button type="button" onClick={handleCopyBill}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#06C755]/10 text-[#059642] border border-[#06C755]/25 font-black text-sm">
+                {copiedBill ? <><Check size={16} /> คัดลอกแล้ว!</> : <><Share2 size={16} /> คัดลอกลง LINE</>}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Checkout Modal ── */}
       <AnimatePresence>

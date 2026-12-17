@@ -1,36 +1,46 @@
-import React, { useState } from 'react';
-import { Banknote, History, Share2, Check } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { History, Share2, Check, ImageDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
+import { appHostLabel, copyText, downloadElementPng, formatBillText } from '../lib/share';
 import { Member, PaymentRecord, RANK_COLORS, RANK_LEVEL_LABELS } from '../types';
 import { format } from 'date-fns';
 
 interface Props {
+  groupName?: string;
+  promptPay?: { id: string; name: string };
   members: Member[];
   paymentHistory: PaymentRecord[];
   onMarkAsPaid: (memberId: string) => void;
 }
 
-export function FinanceTab({ members, paymentHistory, onMarkAsPaid }: Props) {
+export function FinanceTab({ groupName, promptPay, members, paymentHistory, onMarkAsPaid }: Props) {
   const [tab, setTab] = useState<'pending' | 'history'>('pending');
   const [copied, setCopied] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   const pendingMembers = members.filter(m => m.balance > 0).sort((a, b) => b.balance - a.balance);
   const totalPending = pendingMembers.reduce((a, m) => a + m.balance, 0);
   const totalPaid = paymentHistory.reduce((a, r) => a + r.amount, 0);
 
-  const handleCopyBill = () => {
-    const lines = [
-      '🏸 SmashIT — สรุปบิลเซสชัน',
-      `📅 ${format(new Date(), 'dd/MM/yyyy HH:mm')}`,
-      '─────────────────────',
-      ...pendingMembers.map(m => `${m.name} (${m.rank}) — ฿${m.balance.toFixed(0)}`),
-      '─────────────────────',
-      `รวม ฿${totalPending.toFixed(0)}`,
-    ];
-    navigator.clipboard.writeText(lines.join('\n'));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyBill = async () => {
+    const text = formatBillText({ groupName, members, promptPay, totalPaid });
+    if (await copyText(text)) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleSaveBillPng = async () => {
+    if (!cardRef.current) return;
+    setExporting(true);
+    try {
+      await downloadElementPng(cardRef.current, `smashpang-bill-${groupName || 'session'}.png`, '#eaf3ff');
+    } catch {
+      alert('บันทึกรูปไม่สำเร็จ ลองใหม่อีกครั้ง');
+    }
+    setExporting(false);
   };
 
   return (
@@ -96,11 +106,32 @@ export function FinanceTab({ members, paymentHistory, onMarkAsPaid }: Props) {
                   </div>
                 ))}
 
-                {/* Copy to LINE button */}
-                <button onClick={handleCopyBill}
-                  className="w-full bg-on-surface text-white py-4 rounded-2xl font-headline font-black uppercase tracking-widest text-sm flex items-center justify-center gap-2 shadow-xl shadow-on-surface/20 active:scale-95 transition-all hover:bg-on-surface/80">
-                  {copied ? <><Check size={18} />คัดลอกแล้ว!</> : <><Share2 size={18} />คัดลอกบิล (LINE)</>}
-                </button>
+                {/* Share bill to LINE (text + PNG card) */}
+                <div ref={cardRef} className="rounded-3xl p-5 space-y-3 border border-sky-200/80" style={{ background: 'linear-gradient(160deg,#eaf3ff,#ffffff 60%,#ecfdf5)' }}>
+                  <div className="flex items-center justify-between text-xs font-black text-primary/70">
+                    <span>🏸 SMASHPANG{groupName ? ` · ${groupName}` : ''}</span>
+                    <span>{format(new Date(), 'dd/MM/yyyy HH:mm')}</span>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-sm font-bold text-on-surface/70">ค้างชำระ {pendingMembers.length} คน</span>
+                    <span className="font-headline font-black text-2xl text-error">฿{totalPending.toLocaleString()}</span>
+                  </div>
+                  {promptPay?.id && (
+                    <p className="text-xs font-bold text-on-surface/60">📱 พร้อมเพย์: {promptPay.id}{promptPay.name ? ` (${promptPay.name})` : ''}</p>
+                  )}
+                  <p className="text-[11px] font-bold text-primary/50 text-right">{appHostLabel()}</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button onClick={handleCopyBill}
+                    className="w-full bg-on-surface text-white py-4 rounded-2xl font-headline font-black uppercase tracking-widest text-sm flex items-center justify-center gap-2 shadow-xl shadow-on-surface/20 active:scale-95 transition-all hover:bg-on-surface/80">
+                    {copied ? <><Check size={18} />คัดลอกแล้ว!</> : <><Share2 size={18} />คัดลอกบิล (LINE)</>}
+                  </button>
+                  <button onClick={handleSaveBillPng} disabled={exporting}
+                    className="w-full bg-primary text-white py-4 rounded-2xl font-headline font-black text-sm flex items-center justify-center gap-2 shadow-xl shadow-primary/20 active:scale-95 transition-all disabled:opacity-50">
+                    <ImageDown size={18} /> {exporting ? 'กำลังสร้างรูป...' : 'บันทึกรูปบิล (PNG)'}
+                  </button>
+                </div>
               </>
             )}
           </motion.div>

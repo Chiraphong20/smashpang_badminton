@@ -4,7 +4,9 @@ import { Court, RANK_COLORS, CourtQueueSlot, Member, Rank } from '../types';
 import { format } from 'date-fns';
 import { th } from 'date-fns/locale';
 
-import { apiFetch } from '../lib/api';
+import { apiFetch, getGroupId, groupUrl } from '../lib/api';
+
+const API_BASE = import.meta.env.VITE_API_URL || '';
 
 interface AppState {
   members: Member[];
@@ -19,6 +21,8 @@ export function QueueView() {
   const [lastSync, setLastSync] = useState(new Date());
   const [blocked, setBlocked] = useState('');
   const [search, setSearch] = useState('');
+  const [signupOpen, setSignupOpen] = useState(false);
+  const gid = getGroupId();
 
   const load = async () => {
     try {
@@ -34,6 +38,12 @@ export function QueueView() {
 
   useEffect(() => {
     load();
+    if (gid) {
+      fetch(`${API_BASE}/api/g/${encodeURIComponent(gid)}/signup`)
+        .then(r => (r.ok ? r.json() : null))
+        .then(d => { if (d && typeof d.open === 'boolean') setSignupOpen(d.open); })
+        .catch(() => {});
+    }
     const syncIv = setInterval(load, 20000);
     const clockIv = setInterval(() => setNow(new Date()), 1000);
     return () => { clearInterval(syncIv); clearInterval(clockIv); };
@@ -227,9 +237,28 @@ export function QueueView() {
           )}
         </section>
 
-        <p className="text-center text-xs text-on-surface/20 pb-6">
+        <p className="text-center text-xs text-on-surface/35">
           อัปเดตทุก 20 วินาที · ล่าสุด {format(lastSync, 'HH:mm:ss')} น.
         </p>
+
+        <footer className="pb-6 pt-1 flex flex-col items-center gap-2.5 text-center">
+          {signupOpen && gid && (
+            <a
+              href={groupUrl(gid, '&signup')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-black hover:bg-emerald-100 transition-colors"
+            >
+              📝 ลงชื่อเล่นก๊วนนี้ล่วงหน้า →
+            </a>
+          )}
+          <a
+            href={window.location.pathname}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-on-surface/10 shadow-sm text-xs font-bold text-on-surface/70 hover:text-primary hover:border-primary/30 transition-colors"
+          >
+            <span>🏸 จัดคิวโดย <strong className="font-black text-primary">SmashPang</strong></span>
+            <span className="text-on-surface/30">·</span>
+            <span className="font-black text-primary">เปิดก๊วนของคุณฟรี</span>
+          </a>
+        </footer>
       </div>
     </div>
   );

@@ -1,0 +1,105 @@
+import { format } from 'date-fns';
+import { toPng } from 'html-to-image';
+import { Member } from '../types';
+import { parsePromptPayId } from './promptpay';
+
+export const appOrigin = () =>
+  typeof window !== 'undefined' ? window.location.origin : '';
+
+export const appHostLabel = () =>
+  typeof window !== 'undefined' ? window.location.host : 'SmashPang';
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.position = 'fixed';
+      t.style.opacity = '0';
+      document.body.appendChild(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
+export async function downloadElementPng(
+  el: HTMLElement,
+  filename: string,
+  backgroundColor = '#ffffff'
+): Promise<void> {
+  const safeName = filename.replace(/[\\/:*?"<>|]+/g, '-');
+  const url = await toPng(el, {
+    pixelRatio: 2,
+    backgroundColor,
+    cacheBust: false,
+  });
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = safeName;
+  a.click();
+}
+
+export function formatBillText({
+  groupName,
+  members,
+  promptPay,
+  totalPaid = 0,
+  date = new Date(),
+  url,
+}: {
+  groupName?: string;
+  members: Member[];
+  promptPay?: { id: string; name: string };
+  totalPaid?: number;
+  date?: Date;
+  url?: string;
+}): string {
+  const pending = members
+    .filter(m => m.balance > 0)
+    .sort((a, b) => b.balance - a.balance);
+  const paidCount = members.filter(m => m.status === 'paid').length;
+  const totalPending = pending.reduce((sum, m) => sum + m.balance, 0);
+
+  const lines: string[] = [
+    `🏸 SmashPang${groupName ? ` · ${groupName}` : ''} — สรุปบิลเซสชัน`,
+    `📅 ${format(date, 'dd/MM/yyyy HH:mm น.')}`,
+    '─────────────────────',
+  ];
+
+  if (pending.length > 0) {
+    lines.push(`⏳ ค้างชำระ (${pending.length} คน):`);
+    pending.forEach(m => {
+      lines.push(`• ${m.name} (${m.rank}) — ฿${m.balance.toFixed(0)}`);
+    });
+  } else {
+    lines.push('✅ ทุกคนชำระครบแล้ว!');
+  }
+
+  lines.push('─────────────────────');
+  lines.push(`ยอดค้างชำระรวม: ฿${totalPending.toLocaleString()}`);
+  if (totalPaid > 0 || paidCount > 0) {
+    lines.push(`รับแล้ว (${paidCount} คน): ฿${totalPaid.toLocaleString()}`);
+  }
+
+  if (promptPay?.id && parsePromptPayId(promptPay.id)) {
+    lines.push(
+      `📱 พร้อมเพย์: ${promptPay.id}${promptPay.name ? ` (${promptPay.name})` : ''}`
+    );
+  }
+
+  if (url) {
+    lines.push(`🔗 ${url}`);
+  } else if (typeof window !== 'undefined') {
+    lines.push(`🔗 ${window.location.origin}${window.location.pathname}`);
+  }
+
+  return lines.join('\n');
+}

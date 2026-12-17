@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { getGroupId } from '../lib/api';
+import { getGroupId, groupUrl } from '../lib/api';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -125,6 +125,23 @@ export function SignupPage() {
             </>
           )}
         </div>
+
+        <footer className="pt-2 pb-4 flex flex-col items-center gap-2.5 text-center">
+          <a
+            href={groupUrl(gid, '&queue')}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary text-xs font-black hover:bg-primary/15 transition-colors"
+          >
+            📺 ดูคิวสดหน้าคอร์ทของก๊วนนี้ →
+          </a>
+          <a
+            href={window.location.pathname}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-on-surface/10 shadow-sm text-xs font-bold text-on-surface/70 hover:text-primary hover:border-primary/30 transition-colors"
+          >
+            <span>🏸 จัดระบบก๊วนโดย <strong className="font-black text-primary">SmashPang</strong></span>
+            <span className="text-on-surface/30">·</span>
+            <span className="font-black text-primary">เปิดก๊วนของคุณฟรี</span>
+          </a>
+        </footer>
       </div>
     </div>
   );

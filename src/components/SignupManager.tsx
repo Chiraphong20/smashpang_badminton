@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Copy, Check, X } from 'lucide-react';
 import { apiFetch, apiJson, getGroupId, groupUrl } from '../lib/api';
+import { copyText } from '../lib/share';
 import { ShareLink } from './ShareLink';
 
 interface Entry { id: string; name: string; contact: string; status: 'confirmed' | 'waitlist'; position: number }
@@ -39,8 +40,24 @@ export function SignupManager({ maxPlayers, onImport }: { maxPlayers?: number | 
 
   const confirmed = d?.entries.filter(e => e.status === 'confirmed') ?? [];
   const waitlist = d?.entries.filter(e => e.status === 'waitlist') ?? [];
+  const queueLink = `${window.location.origin}${groupUrl(gid, '&queue')}`;
   const field = 'w-full px-4 py-3 bg-background rounded-xl font-bold focus:outline-none focus:ring-2 focus:ring-primary/25';
   const set = (p: Partial<typeof cfg>) => { setCfg(c => ({ ...c, ...p })); setDirty(true); };
+
+  const copyLineAnnouncement = async () => {
+    const text = [
+      `🏸 ${cfg.title.trim() || 'เปิดลงชื่อเล่นก๊วนแบดมินตัน'}`,
+      cfg.note.trim() || null,
+      `👥 รับ ${d?.capacity ?? cfg.capacity} คน (ลงแล้ว ${confirmed.length}/${d?.capacity ?? cfg.capacity}${waitlist.length ? ` · สำรอง ${waitlist.length}` : ''})`,
+      `📝 กดลงชื่อ: ${link}`,
+      `📺 ดูคิวสดหน้าคอร์ท: ${queueLink}`,
+      '✨ จัดระบบโดย SmashPang',
+    ].filter(Boolean).join('\n');
+    if (await copyText(text)) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
 
   return (
     <section className="bg-white rounded-[2rem] p-4 sm:p-6 shadow-sm border border-on-surface/5 space-y-4">
@@ -68,6 +85,14 @@ export function SignupManager({ maxPlayers, onImport }: { maxPlayers?: number | 
       </div>
 
       <ShareLink url={link} title={cfg.title || 'ลงชื่อเล่นก๊วน'} caption="สแกนเพื่อลงชื่อ" filename="signup-qrcode.png" size={150} />
+
+      <button
+        type="button"
+        onClick={copyLineAnnouncement}
+        className="w-full py-3 px-4 rounded-2xl bg-[#06C755]/10 text-[#059642] border border-[#06C755]/25 font-black text-sm flex items-center justify-center gap-2 hover:bg-[#06C755]/15 active:scale-[0.99] transition-all"
+      >
+        {copied ? <><Check size={16} /> คัดลอกประกาศลง LINE แล้ว!</> : <><Copy size={16} /> คัดลอกประกาศพร้อมลิงก์ลง LINE</>}
+      </button>
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">

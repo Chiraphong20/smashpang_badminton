@@ -1,8 +1,8 @@
 import React, { useRef, useState } from 'react';
-import { toPng } from 'html-to-image';
 import { format } from 'date-fns';
 import { ImageDown } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { appHostLabel, downloadElementPng } from '../lib/share';
 import { initialOf } from './Avatar';
 import { Member, PlayerProfile, Rank, RANKS, RANK_WEIGHTS, RANK_LEVEL_LABELS } from '../types';
 
@@ -36,11 +36,7 @@ export function SkillBoard({ members, profiles, groupName, onOpenProfile }: Prop
     if (!ref.current) return;
     setBusy(true);
     try {
-      const url = await toPng(ref.current, { pixelRatio: 2, backgroundColor: '#eaf3ff', cacheBust: false });
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `ตารางระดับมือ-${groupName}.png`;
-      a.click();
+      await downloadElementPng(ref.current, `ตารางระดับมือ-${groupName}.png`, '#eaf3ff');
     } catch {
       alert('บันทึกรูปไม่สำเร็จ ลองใหม่อีกครั้ง');
     }
@@ -98,7 +94,7 @@ export function SkillBoard({ members, profiles, groupName, onOpenProfile }: Prop
             </section>
           );
         })}
-        <p className="text-center text-[11px] font-bold text-primary/50 pb-1">smashpang.duckdns.org</p>
+        <p className="text-center text-[11px] font-bold text-primary/50 pb-1">{appHostLabel()}</p>
       </div>
     </div>
   );

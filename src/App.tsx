@@ -1710,6 +1710,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
               <motion.div key={activeTab} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
                 {activeTab === 'dashboard' && (
                   <DashboardTab 
+                    groupName={groupName}
                     onNewMember={(n, r) => addMember(n, r, true)}
                     mode={activeMode} modeConfig={modeConfig} courtFeePerPerson={courtFeePerPerson} shuttlePrice={shuttlePrice}
                     onChangeConfig={patch => setModeConfig(prev => ({ ...prev, ...patch }))} onApplySplit={applySplit}
@@ -1764,6 +1765,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                 )}
                 {activeTab === 'stats' && historyOn && (
                   <StatsTab
+                    groupName={groupName}
                     members={members}
                     gameHistory={gameHistory}
                     sessionHistory={sessionHistory}

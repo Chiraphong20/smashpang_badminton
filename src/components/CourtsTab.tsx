@@ -1,8 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Bolt, X, Plus, Trash2, ShoppingCart, Search, Check, RotateCcw, Lock, ChevronDown, ChevronRight, RefreshCw, Wand2, ArrowDownWideNarrow, BarChart3, SlidersHorizontal, Eye } from 'lucide-react';
+import { Bolt, X, Plus, Trash2, ShoppingCart, Search, Check, RotateCcw, Lock, ChevronDown, ChevronRight, RefreshCw, Wand2, ArrowDownWideNarrow, BarChart3, SlidersHorizontal, Eye, Copy } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
+import { getGroupId, groupUrl } from '../lib/api';
+import { copyText } from '../lib/share';
 import { Member, Court, Snack, GameRecord, Rank, RANKS, RANK_GROUPS, AutoMatchOpts, DEFAULT_AUTO_OPTS, RANK_WEIGHTS, RANK_COLORS, RANK_LEVEL_LABELS, CourtQueueSlot, QueuePlayer, SessionMode, PlayerProfile } from '../types';
 import { format } from 'date-fns';
 import { POSModal } from './POSModal';
@@ -962,6 +964,16 @@ export function CourtsTab({
   const setAutoOpts = (o: AutoMatchOpts) => { setAutoOptsState(o); try { localStorage.setItem('sp_auto_opts', JSON.stringify(o)); } catch { /* storage blocked */ } };
   const [showAuto, setShowAuto] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [copiedQueueLink, setCopiedQueueLink] = useState(false);
+  const copyLiveQueueUrl = async () => {
+    const gid = getGroupId();
+    if (!gid) return;
+    const url = `${window.location.origin}${groupUrl(gid, '&queue')}`;
+    if (await copyText(url)) {
+      setCopiedQueueLink(true);
+      setTimeout(() => setCopiedQueueLink(false), 2000);
+    }
+  };
   // โหมดง่าย: ซ่อนปุ่มขั้นสูง (สลับทีม / ตัวเลือกจัดอัตโนมัติ / คิวล่วงหน้า) · ค่าเริ่มต้น = เปิด (ผู้ใช้ใหม่เห็นแค่ที่จำเป็น)
   const [simple, setSimpleState] = useState<boolean>(() => { try { return localStorage.getItem('sp_courts_simple') !== '0'; } catch { return true; } });
   const setSimple = (v: boolean) => { setSimpleState(v); try { localStorage.setItem('sp_courts_simple', v ? '1' : '0'); } catch { /* storage blocked */ } };
@@ -1574,6 +1586,11 @@ export function CourtsTab({
                   )}
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
+                <button onClick={copyLiveQueueUrl} aria-label="คัดลอกลิงก์คิวสด"
+                  className={cn('px-3 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition-colors',
+                    copiedQueueLink ? 'bg-emerald-100 text-emerald-700' : 'bg-primary/10 text-primary hover:bg-primary/15')}>
+                  {copiedQueueLink ? <><Check size={14} /> คัดลอกลิงก์คิวแล้ว</> : <><Copy size={14} /> คัดลอกลิงก์คิวสด</>}
+                </button>
                 <button onClick={() => setShowGuide(true)} aria-label="ดูวิดีโอสอนใช้"
                   className="px-3 py-2 rounded-xl bg-amber-100 text-amber-800 text-xs font-black hover:bg-amber-200 flex items-center gap-1.5">▶ ดูวิธีใช้</button>
                 <div className="flex rounded-xl bg-slate-100 p-0.5 text-xs font-black" role="group" aria-label="โหมดการแสดงผล">

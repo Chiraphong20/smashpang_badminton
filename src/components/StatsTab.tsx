@@ -1,14 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { format } from 'date-fns';
 import { th } from 'date-fns/locale';
-import { BarChart3, Trophy, Wallet, Swords, Calculator, CalendarRange, Layers, ListOrdered, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { BarChart3, Trophy, Wallet, Swords, Calculator, CalendarRange, Layers, ListOrdered, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ImageDown } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { appHostLabel, downloadElementPng } from '../lib/share';
 import { PlayerProfileModal } from './PlayerProfileModal';
 import { Avatar } from './Avatar';
 import { assignTiers, rangeFor, Tier } from '../lib/ranking';
 import { Member, GameRecord, SessionRecord, PaymentRecord, SessionMode, ModeConfig, PlayerProfile, MODE_LABELS, MODE_THEME } from '../types';
 
 interface Props {
+  groupName?: string;
   members: Member[];
   gameHistory: GameRecord[];
   sessionHistory: SessionRecord[];
@@ -45,7 +47,9 @@ const TIER_STYLE: Record<Tier, { badge: string; row: string; label: string }> = 
   C: { badge: 'bg-gradient-to-br from-slate-200 to-slate-400 text-slate-800', row: 'bg-slate-50 border-slate-200', label: 'ที่เหลือ' },
 };
 
-export function StatsTab({ members, gameHistory, sessionHistory, paymentHistory, sessionStartDate, mode, modeConfig, onApplySplit, onChangeConfig, profiles = {}, onSaveProfile }: Props) {
+export function StatsTab({ groupName, members, gameHistory, sessionHistory, paymentHistory, sessionStartDate, mode, modeConfig, onApplySplit, onChangeConfig, profiles = {}, onSaveProfile }: Props) {
+  const shareCardRef = useRef<HTMLDivElement>(null);
+  const [exportingPng, setExportingPng] = useState(false);
   const [period, setPeriod] = useState<string>('today');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -182,6 +186,24 @@ export function StatsTab({ members, gameHistory, sessionHistory, paymentHistory,
   const dispName = (r: Row) => profiles[r.key]?.nickname ? `${r.name}` : r.name;
   const nick = (r: Row) => profiles[r.key]?.nickname;
 
+  const metricLabel = METRICS.find(([k]) => k === metric)?.[1] || '';
+  const canShareCard = viewMode === 'tier' ? sorted.length > 0 : podium.length > 0;
+  const handleSaveCardPng = async () => {
+    if (!shareCardRef.current) return;
+    setExportingPng(true);
+    try {
+      const prefix = viewMode === 'tier' ? 'tier' : 'podium';
+      await downloadElementPng(
+        shareCardRef.current,
+        `smashpang-${prefix}-${groupName || 'stats'}.png`,
+        viewMode === 'tier' ? '#eaf3ff' : '#fffbeb'
+      );
+    } catch {
+      alert('บันทึกรูปไม่สำเร็จ ลองใหม่อีกครั้ง');
+    }
+    setExportingPng(false);
+  };
+
   const recentMatches = games.length > 0 && (
         <section className={cn(card, 'space-y-2 min-w-0')}>
           <h3 className="text-sm font-black text-on-surface/50 flex items-center gap-2"><Swords size={16} className="text-primary" /> แมตซ์ล่าสุด</h3>
@@ -281,18 +303,32 @@ export function StatsTab({ members, gameHistory, sessionHistory, paymentHistory,
           <button onClick={() => setViewMode('rank')} className={cn('flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-black', viewMode === 'rank' ? 'bg-primary text-white' : 'text-on-surface/55')}><ListOrdered size={15} /> อันดับ</button>
           <button onClick={() => setViewMode('tier')} className={cn('flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-black', viewMode === 'tier' ? 'bg-primary text-white' : 'text-on-surface/55')}><Layers size={15} /> Tier</button>
         </div>
-        <div className="flex flex-wrap gap-2 items-center">
+        <div className="flex flex-wrap gap-2 items-center flex-1">
           <span className="text-xs font-bold text-on-surface/40">{viewMode === 'tier' ? 'จัด Tier ตาม' : 'เรียงตาม'}</span>
           {METRICS.map(([k, l]) => (
             <button key={k} onClick={() => setMetric(k)}
               className={cn('px-3 py-1.5 rounded-xl text-xs font-bold', metric === k ? 'bg-on-surface text-white' : 'bg-white text-on-surface/60')}>{l}</button>
           ))}
         </div>
+        {canShareCard && (
+          <button type="button" onClick={handleSaveCardPng} disabled={exportingPng}
+            className="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-xl font-bold text-sm shadow-lg shadow-primary/20 hover:scale-105 active:scale-95 transition-all disabled:opacity-50 ml-auto">
+            <ImageDown size={16} />
+            {exportingPng ? 'กำลังสร้างรูป...' : viewMode === 'tier' ? 'บันทึก Tier เป็นรูป' : 'แชร์รูป Podium'}
+          </button>
+        )}
       </div>
       {metric === 'rate' && <p className="text-xs font-semibold text-on-surface/45 -mt-3">อัตราชนะนับเฉพาะคนที่แมตซ์บันทึกผลอย่างน้อย {MIN_SCORED_FOR_RATE} แมตซ์ (เปิด "ถามผลทุกครั้งที่จบเกม" ในหน้าตั้งค่า)</p>}
 
       {viewMode === 'tier' ? (
-        <section className="space-y-3">
+        <section ref={shareCardRef} className="rounded-[2rem] p-4 sm:p-6 space-y-4" style={{ background: 'linear-gradient(160deg,#eaf3ff,#dbeafe 60%,#e0f2fe)' }}>
+          <div className="text-center space-y-0.5 pb-1">
+            <p className="text-xs font-black tracking-widest text-primary/70">SMASHPANG · {periodLabel}</p>
+            <h3 className="font-headline font-black text-xl sm:text-2xl text-primary">
+              ตาราง Tier{groupName ? ` · ${groupName}` : ''}
+            </h3>
+            <p className="text-xs font-bold text-on-surface/55">จัด Tier ตาม {metricLabel} · {playersWithGames.length} ผู้เล่น · {games.length} แมตซ์</p>
+          </div>
           {(['S', 'A', 'B', 'C'] as Tier[]).map(t => {
             const list = sorted.filter(r => tiers.get(r) === t);
             const st = TIER_STYLE[t];
@@ -318,27 +354,42 @@ export function StatsTab({ members, gameHistory, sessionHistory, paymentHistory,
               </div>
             );
           })}
-          <p className="text-xs font-semibold text-on-surface/40">Tier จัดตามอันดับในช่วงเวลาที่เลือก: S = 15% แรก · A = ถึง 40% · B = ถึง 75% · ที่เหลือ C (คนที่ค่าเท่ากันอยู่ Tier เดียวกัน · คนที่ยังไม่มีข้อมูลไม่ถูกจัด Tier)</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-bold text-primary/55">
+            <span>S = Top 15% · A = ถึง 40% · B = ถึง 75% · C = ที่เหลือ</span>
+            <span>🏸 SmashPang · {appHostLabel()}</span>
+          </div>
         </section>
       ) : (
         <>
           {podium.length > 0 && (
-            <section className="grid grid-cols-3 gap-2 sm:gap-4 items-end">
-              {[podium[1], podium[0], podium[2]].map((r, col) => {
-                if (!r) return <div key={col} />;
-                const place = r === podium[0] ? 1 : r === podium[1] ? 2 : 3;
-                return (
-                  <button key={r.key} onClick={() => setProfileId(r.key)}
-                    className={cn('rounded-3xl bg-white border-2 shadow-sm px-2 sm:px-4 text-center transition-all hover:-translate-y-1 hover:shadow-lg flex flex-col items-center',
-                      place === 1 ? 'pt-6 pb-5 border-amber-300 bg-amber-50' : place === 2 ? 'pt-4 pb-4 border-slate-200' : 'pt-4 pb-4 border-orange-200')}>
-                    <div className="text-3xl sm:text-4xl leading-none">{place === 1 ? '🥇' : place === 2 ? '🥈' : '🥉'}</div>
-                    <Avatar name={r.name} profile={profiles[r.key]} className="w-12 h-12 sm:w-14 sm:h-14 mt-2" textClass="text-xl" />
-                    <p className="font-headline font-black text-sm sm:text-lg truncate mt-1 max-w-full">{dispName(r)}</p>
-                    {nick(r) && <p className="text-[11px] font-semibold text-on-surface/45 truncate max-w-full">“{nick(r)}”</p>}
-                    <p className="text-xs sm:text-sm font-bold text-primary">{metricText(r)}</p>
-                  </button>
-                );
-              })}
+            <section ref={shareCardRef} className="rounded-[2rem] p-4 sm:p-6 space-y-4 border border-amber-200/70" style={{ background: 'linear-gradient(155deg,#fffbeb,#fef3c7 45%,#eaf3ff)' }}>
+              <div className="text-center space-y-0.5">
+                <p className="text-xs font-black tracking-widest text-amber-700/75">SMASHPANG PODIUM · {periodLabel}</p>
+                <h3 className="font-headline font-black text-xl sm:text-2xl text-primary">
+                  🏆 {groupName || 'อันดับยอดเยี่ยม'} · {metricLabel}
+                </h3>
+              </div>
+              <div className="grid grid-cols-3 gap-2 sm:gap-4 items-end">
+                {[podium[1], podium[0], podium[2]].map((r, col) => {
+                  if (!r) return <div key={col} />;
+                  const place = r === podium[0] ? 1 : r === podium[1] ? 2 : 3;
+                  return (
+                    <button key={r.key} onClick={() => setProfileId(r.key)}
+                      className={cn('rounded-3xl bg-white border-2 shadow-sm px-2 sm:px-4 text-center transition-all hover:-translate-y-1 hover:shadow-lg flex flex-col items-center',
+                        place === 1 ? 'pt-6 pb-5 border-amber-300 bg-amber-50' : place === 2 ? 'pt-4 pb-4 border-slate-200' : 'pt-4 pb-4 border-orange-200')}>
+                      <div className="text-3xl sm:text-4xl leading-none">{place === 1 ? '🥇' : place === 2 ? '🥈' : '🥉'}</div>
+                      <Avatar name={r.name} profile={profiles[r.key]} className="w-12 h-12 sm:w-14 sm:h-14 mt-2" textClass="text-xl" />
+                      <p className="font-headline font-black text-sm sm:text-lg truncate mt-1 max-w-full">{dispName(r)}</p>
+                      {nick(r) && <p className="text-[11px] font-semibold text-on-surface/45 truncate max-w-full">“{nick(r)}”</p>}
+                      <p className="text-xs sm:text-sm font-bold text-primary">{metricText(r)}</p>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-bold text-primary/55">
+                <span>รวม {games.length} แมตซ์ · ผู้เล่น {playersWithGames.length} คน</span>
+                <span>🏸 SmashPang · {appHostLabel()}</span>
+              </div>
             </section>
           )}
 
