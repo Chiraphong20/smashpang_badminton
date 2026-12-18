@@ -8,6 +8,7 @@ import { listings, mountGroupListing } from './listings.js';
 import { ensureSignupTables, mountPublicSignup, mountGroupSignup } from './signup.js';
 import { ensurePlans, gateState, mountGroupPlan, effectivePlanForGroup } from './plans.js';
 import { startAutoEndDay } from './autoEndDay.js';
+import { ensureSocialTables, mountSocialMedia, mountAdminSocial, startSocialScheduler } from './social.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -20,7 +21,8 @@ const port = process.env.PORT || 3001;
 // CORS_ORIGIN: รายการ origin คั่นด้วย , (ไม่ตั้ง = อนุญาตทุก origin เหมาะกับ dev เท่านั้น)
 const corsOrigins = (process.env.CORS_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean);
 app.use(cors(corsOrigins.length ? { origin: corsOrigins } : undefined));
-app.use(express.json({ limit: '50mb' }));
+const defaultJson = express.json({ limit: '50mb' });
+app.use((req, res, next) => (req.path.replace(/\/+$/, '') === '/api/admin/social/upload' ? next() : defaultJson(req, res, next)));
 app.set('trust proxy', 1);
 
 // Serve static assets from the frontend build
@@ -36,6 +38,8 @@ app.get('/api/config', (req, res) => {
   res.json(publicConfig());
 });
 
+mountSocialMedia(app);
+mountAdminSocial(admin);
 app.use('/api/auth', auth);
 app.use('/api/me', me);
 app.use('/api/admin', admin);
@@ -882,10 +886,12 @@ app.get('*', (req, res) => {
 ensureSchema()
   .then(() => ensureSignupTables())
   .then(() => ensurePlans())
+  .then(() => ensureSocialTables())
   .then(() => {
     app.listen(port, '0.0.0.0', () => {
       console.log(`🚀 SmashPang Multi-Group Server running on port ${port}`);
       startAutoEndDay();
+      startSocialScheduler();
     });
   })
   .catch(err => {

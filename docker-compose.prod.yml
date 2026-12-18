@@ -39,8 +39,21 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
       NODE_ENV: ${NODE_ENV:-development}
+      SOCIAL_MEDIA_DIR: /app/backend/social-media
+      FB_PAGE_ID: ${FB_PAGE_ID:-}
+      FB_PAGE_TOKEN: ${FB_PAGE_TOKEN:-}
+      IG_USER_ID: ${IG_USER_ID:-}
+      IG_ACCESS_TOKEN: ${IG_ACCESS_TOKEN:-}
+      LINE_CHANNEL_ACCESS_TOKEN: ${LINE_CHANNEL_ACCESS_TOKEN:-}
+      LINE_CHANNEL_ID: ${LINE_CHANNEL_ID:-}
+      LINE_CHANNEL_SECRET: ${LINE_CHANNEL_SECRET:-}
+      ZERNIO_API_KEY: ${ZERNIO_API_KEY:-}
+      ZERNIO_TIKTOK_ACCOUNT_ID: ${ZERNIO_TIKTOK_ACCOUNT_ID:-}
+    volumes:
+      - socialmedia:/app/backend/social-media
     ports:
       - "127.0.0.1:${APP_PORT:-3004}:3001"
 
 volumes:
   dbdata:
+  socialmedia:

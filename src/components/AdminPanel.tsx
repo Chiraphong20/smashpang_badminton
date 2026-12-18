@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { format } from 'date-fns';
 import { userApi, getUserToken, setUserToken, clearUserToken, enterGroupAsOwner, groupUrl } from '../lib/api';
+import { SocialScheduler } from './SocialScheduler';
 
 interface AUser { id: string; email: string | null; username: string | null; displayName: string; role: string; status: string; groupCount: number; createdAt: number; planId: string | null; planExpiresAt: number | null; sessionsThisMonth: number }
 interface APlan { id: string; name: string; price: string; isDefault: boolean; maxPlayers: number | null; maxSessionsMonth: number | null; maxGroups: number | null; modes: string[]; features: { listing: boolean; queueScreen: boolean; signup: boolean; promptPay: boolean; history: boolean; products: boolean }; userCount: number }
@@ -14,7 +15,7 @@ const STATUS_LABEL: Record<string, string> = { active: 'ใช้งาน', pen
 const STATUS_COLOR: Record<string, string> = { active: 'bg-emerald-100 text-emerald-700', pending: 'bg-amber-100 text-amber-700', suspended: 'bg-red-100 text-red-600' };
 
 export function AdminPanel() {
-  const [tab, setTab] = useState<'groups' | 'users' | 'plans'>('groups');
+  const [tab, setTab] = useState<'groups' | 'users' | 'plans' | 'social'>('groups');
   const [plans, setPlans] = useState<APlan[]>([]);
   const [editing, setEditing] = useState<APlan | 'new' | null>(null);
   const [featGroup, setFeatGroup] = useState<AGroup | null>(null);
@@ -80,15 +81,22 @@ export function AdminPanel() {
           </div>
         )}
 
-        <div className="flex gap-2">
-          {(['groups', 'users', 'plans'] as const).map(t => (
+        <div className="flex flex-wrap gap-2">
+          {([
+            ['groups', 'ก๊วน'],
+            ['users', 'ผู้ใช้'],
+            ['plans', 'แพ็กเกจ'],
+            ['social', 'Social Auto-Poster'],
+          ] as const).map(([t, label]) => (
             <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-xl font-bold text-sm ${tab === t ? 'bg-primary text-white' : 'bg-white text-on-surface/60'}`}>
-              {t === 'groups' ? 'ก๊วน' : t === 'users' ? 'ผู้ใช้' : 'แพ็กเกจ'}
+              {label}
             </button>
           ))}
         </div>
 
-        {tab === 'plans' ? (
+        {tab === 'social' ? (
+          <SocialScheduler />
+        ) : tab === 'plans' ? (
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm text-on-surface/50 font-semibold">กำหนดขีดจำกัดของแต่ละแพ็กเกจ แล้วไปเลือกแพ็กเกจให้ผู้ใช้ที่แท็บ "ผู้ใช้"</p>
