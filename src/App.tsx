@@ -1747,7 +1747,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
             rankMemory={rankMemory}
           />
           {!viewingSession && (
-            <GettingStarted gid={getGroupId()} ready={!isInitialLoading && !needsName && !isHelper && sessionMode !== null} steps={[
+            <GettingStarted gid={getGroupId()} ready={!isInitialLoading && !needsName && !isHelper && sessionMode !== null} established={members.length > 0 || gameHistory.length > 0 || paymentHistory.length > 0 || sessionHistory.length > 0} steps={[
               { id: 'members', title: 'เพิ่มสมาชิกที่มาเล่นวันนี้', desc: 'กดปุ่ม "เพิ่มสมาชิก" ที่หน้าหลัก มี 2 วิธี: (1) พิมพ์ชื่อบรรทัดละ 1 คน เพิ่มได้หลายคนพร้อมกัน (2) กดปุ่มเขียว "ลงชื่อจากไลน์" แล้ววางรายชื่อที่ก๊อปจากกลุ่มไลน์ จากนั้นเลือกระดับมือของแต่ละคน ระบบจะจำระดับมือไว้ให้ครั้งหน้า', cta: 'เพิ่มสมาชิกเลย', go: () => { setActiveTab('dashboard'); setImportIsSession(true); setShowImport(true); }, auto: members.length > 0 },
               { id: 'arrange', title: 'จัดคนลงคอร์ทแล้วเริ่มเกม', desc: 'ไปที่ "จัดคอร์ท" เลือกคอร์ท แล้วกด + เลือกผู้เล่นให้ครบ 4 คน (หรือกด "จัดอัตโนมัติ" ให้ระบบจับคู่ให้) แล้วกด "เริ่มเกม" อยากจัดคนตีต่อไปไว้ล่วงหน้าให้กด "เพิ่มคิว"', cta: 'ไปจัดคอร์ท', go: () => setActiveTab('courts'), auto: gameHistory.length > 0 || courts.some(c => c.status === 'active') },
               { id: 'finish', title: 'จบเกมและใส่จำนวนลูก', desc: 'ตีเสร็จกด "จบเกม" ระบบจะคิดค่าสนามและค่าลูกเข้าบิลของแต่ละคนให้เอง ถ้าใส่ผิดแก้ย้อนหลังได้ที่ "เกมที่ผ่านมา" ใต้คอร์ท', cta: 'ไปที่คอร์ท', go: () => setActiveTab('courts'), auto: gameHistory.length > 0 },

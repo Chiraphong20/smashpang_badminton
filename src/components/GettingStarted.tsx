@@ -25,9 +25,11 @@ export interface OnboardStep {
 }
 
 /** ready = ตั้งชื่อก๊วน/เลือกโหมดเสร็จแล้ว (ก่อนหน้านั้นยังไม่แสดงอะไร) */
-export function GettingStarted({ gid, steps, ready }: { gid: string; steps: OnboardStep[]; ready: boolean }) {
+/** established = ก๊วนที่เคยใช้งานแล้ว (มีสมาชิก/เกม/ประวัติ) — ไม่ต้องสอน ซ่อนทั้งหน้าต่างและปุ่มลอย */
+export function GettingStarted({ gid, steps, ready, established }: { gid: string; steps: OnboardStep[]; ready: boolean; established: boolean }) {
   const key = `sp_onboard_${gid}`;
   const seenKey = `${key}_seen`;
+  const decidedKey = `${key}_decided`; // ตัดสินครั้งเดียวว่าเป็นก๊วนใหม่หรือก๊วนเก่า
   const hideKey = `${key}_hide`;
   const read = <T,>(k: string, fb: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; } };
   const [manual, setManual] = useState<string[]>(() => read<string[]>(key, []));
@@ -43,6 +45,10 @@ export function GettingStarted({ gid, steps, ready }: { gid: string; steps: Onbo
   useEffect(() => {
     if (!ready) return;
     try {
+      if (!localStorage.getItem(decidedKey)) {
+        localStorage.setItem(decidedKey, '1');
+        if (established) { setHidden(true); localStorage.setItem(hideKey, 'true'); localStorage.setItem(seenKey, '1'); return; }
+      }
       if (!localStorage.getItem(seenKey) && !allDone) { localStorage.setItem(seenKey, '1'); setOpen(true); }
     } catch { /* ignore */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
