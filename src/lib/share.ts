@@ -39,12 +39,31 @@ export async function downloadElementPng(
 ): Promise<void> {
   const safeName = filename.replace(/[\\/:*?"<>|]+/g, '-');
   const w = opts.width;
-  const url = await toPng(el, {
-    pixelRatio: opts.pixelRatio ?? 2,
-    backgroundColor,
-    cacheBust: false,
-    ...(w ? { width: w, style: { width: `${w}px`, maxWidth: `${w}px`, margin: '0' } } : {}),
-  });
+  let target = el;
+  let holder: HTMLElement | null = null;
+  if (w) {
+    // คัดลอกการ์ดไปวางนอกจอในกล่องกว้าง w px เพื่อให้เลย์เอาต์จัดใหม่ตามความกว้างนั้นจริงๆ
+    // (ตัวเลือก width ของ html-to-image แค่ตัดผ้าใบ ไม่ได้จัดเลย์เอาต์ใหม่)
+    holder = document.createElement('div');
+    holder.style.cssText = `position:fixed;left:-10000px;top:0;width:${w}px;pointer-events:none;`;
+    target = el.cloneNode(true) as HTMLElement;
+    target.style.width = '100%';
+    target.style.maxWidth = '100%';
+    target.style.margin = '0';
+    holder.appendChild(target);
+    document.body.appendChild(holder);
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  }
+  let url: string;
+  try {
+    url = await toPng(target, {
+      pixelRatio: opts.pixelRatio ?? 2,
+      backgroundColor,
+      cacheBust: false,
+    });
+  } finally {
+    holder?.remove();
+  }
   const a = document.createElement('a');
   a.href = url;
   a.download = safeName;
