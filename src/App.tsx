@@ -22,6 +22,7 @@ import { AddMemberModal } from './components/AddMemberModal';
 import { AddCourtModal } from './components/AddCourtModal';
 import { ManageProductsModal } from './components/ManageProductsModal';
 import { ImportMembersModal } from './components/ImportMembersModal';
+import { GettingStarted } from './components/GettingStarted';
 import { LogsTab } from './components/LogsTab';
 import { PhotoViewer } from './components/Avatar';
 import { InstallApp } from './components/InstallApp';
@@ -1745,6 +1746,17 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
             existingNames={members.map(m => m.name)}
             rankMemory={rankMemory}
           />
+          {!viewingSession && (
+            <GettingStarted gid={getGroupId()} steps={[
+              { id: 'settings', title: 'ตั้งราคาและเลือกโหมดการเล่น', desc: 'ไปที่ "ตั้งค่า" ใส่ค่าสนาม/ค่าลูกต่อคน และเลือกโหมดคิดเงิน (นับเกม, บุฟเฟต์, หารเท่า ฯลฯ) ให้ตรงกับก๊วนของคุณ', cta: 'ไปหน้าตั้งค่า', go: () => setActiveTab('settings') },
+              { id: 'promptpay', title: 'ใส่พร้อมเพย์สำหรับรับเงิน', desc: 'ตั้งเบอร์/เลขพร้อมเพย์ใน "ตั้งค่า" เพื่อให้ระบบสร้าง QR เก็บเงินให้ผู้เล่นสแกนจ่ายได้เลย (ข้ามได้ถ้ารับเงินสด)', cta: 'ตั้งพร้อมเพย์', go: () => setActiveTab('settings'), auto: !!promptPay.id },
+              { id: 'members', title: 'เพิ่มสมาชิกและเลือกระดับมือ', desc: 'กด "เพิ่มสมาชิก" พิมพ์ชื่อได้หลายคน หรือวางรายชื่อจากไลน์ แล้วเลือกระดับมือของแต่ละคน ระบบจะจำระดับมือไว้ให้ครั้งหน้า', cta: 'เพิ่มสมาชิก', go: () => { setImportIsSession(true); setShowImport(true); }, auto: members.length > 0 },
+              { id: 'arrange', title: 'จัดคนลงคอร์ทแล้วเริ่มเกม', desc: 'ไปที่ "จัดคอร์ท" เลือกคอร์ท กด + เลือกผู้เล่น 4 คน (หรือกด "จัดอัตโนมัติ") แล้วกด "เริ่มเกม" ตั้งคิวตีต่อไปไว้ล่วงหน้าได้ด้วยปุ่ม "เพิ่มคิว"', cta: 'ไปจัดคอร์ท', go: () => setActiveTab('courts'), auto: gameHistory.length > 0 || courts.some(c => c.status === 'active') },
+              { id: 'finish', title: 'จบเกมและบันทึกจำนวนลูก', desc: 'พอตีเสร็จกด "จบเกม" ระบบจะคิดค่าสนามและค่าลูกเข้าบิลของแต่ละคนให้อัตโนมัติ ถ้าบันทึกผิดแก้ย้อนหลังได้ที่ "เกมที่ผ่านมา"', cta: 'ไปที่คอร์ท', go: () => setActiveTab('courts'), auto: gameHistory.length > 0 },
+              { id: 'pay', title: 'เก็บเงินผู้เล่น', desc: 'ที่หน้าหลัก กดปุ่มรถเข็น/ชำระเงินของแต่ละคน เลือกเงินสดหรือโอน (แสดง QR ได้) ติ๊กหลายคนเพื่อจ่ายรวมได้ ยอดค้างชำระจะขึ้นสีแดงให้เห็น', cta: 'ไปหน้าหลัก', go: () => setActiveTab('dashboard'), auto: paymentHistory.length > 0 },
+              { id: 'endday', title: 'จบวันและสรุปยอด', desc: 'เมื่อเก็บเงินครบ กด "จบวันและสรุปยอด" ที่หน้าหลัก ระบบจะเก็บสรุปไว้ในหน้า "ประวัติ" และ "สถิติ" ให้ดูย้อนหลังได้', cta: 'ไปหน้าหลัก', go: () => setActiveTab('dashboard') },
+            ]} />
+          )}
           <AddCourtModal open={showAddCourt} onClose={() => setShowAddCourt(false)} onAdd={addCourt} />
           <ManageProductsModal open={showManageProducts} onClose={() => setShowManageProducts(false)} snacks={snacks} onSave={setSnacks} />
           <ImportMembersModal
