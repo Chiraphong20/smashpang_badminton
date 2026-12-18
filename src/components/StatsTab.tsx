@@ -196,7 +196,8 @@ export function StatsTab({ groupName, members, gameHistory, sessionHistory, paym
       await downloadElementPng(
         shareCardRef.current,
         `smashpang-${prefix}-${groupName || 'stats'}.png`,
-        viewMode === 'tier' ? '#eaf3ff' : '#fffbeb'
+        viewMode === 'tier' ? '#eaf3ff' : '#fffbeb',
+        { width: 420, pixelRatio: 3 } // แนวตั้งแบบมือถือ ภาพคมชัด (1260px)
       );
     } catch {
       alert('บันทึกรูปไม่สำเร็จ ลองใหม่อีกครั้ง');

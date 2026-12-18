@@ -33,13 +33,17 @@ export async function copyText(text: string): Promise<boolean> {
 export async function downloadElementPng(
   el: HTMLElement,
   filename: string,
-  backgroundColor = '#ffffff'
+  backgroundColor = '#ffffff',
+  // width: บังคับความกว้างตอนแคปเป็นรูป (px) เช่น 420 = สัดส่วนแนวตั้งแบบรูปที่ส่งกันในมือถือ
+  opts: { width?: number; pixelRatio?: number } = {}
 ): Promise<void> {
   const safeName = filename.replace(/[\\/:*?"<>|]+/g, '-');
+  const w = opts.width;
   const url = await toPng(el, {
-    pixelRatio: 2,
+    pixelRatio: opts.pixelRatio ?? 2,
     backgroundColor,
     cacheBust: false,
+    ...(w ? { width: w, style: { width: `${w}px`, maxWidth: `${w}px`, margin: '0' } } : {}),
   });
   const a = document.createElement('a');
   a.href = url;

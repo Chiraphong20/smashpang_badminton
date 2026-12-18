@@ -118,7 +118,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
   const [paymentHistory, setPaymentHistory] = useState<PaymentRecord[]>([]);
   const [gameHistory, setGameHistory] = useState<GameRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<Tab>('courts');
+  const [activeTab, setActiveTab] = useState<Tab>('dashboard');
   const [focusCourtId, setFocusCourtId] = useState<string | null>(null);
   const [courtFeePerPerson, setCourtFeePerPerson] = useState(40);
   const [shuttlePrice, setShuttlePrice] = useState(25);
