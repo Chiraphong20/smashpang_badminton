@@ -7,6 +7,7 @@ import { auth, me, admin, publicConfig } from './users.js';
 import { listings, mountGroupListing } from './listings.js';
 import { ensureSignupTables, mountPublicSignup, mountGroupSignup } from './signup.js';
 import { ensurePlans, gateState, mountGroupPlan, effectivePlanForGroup } from './plans.js';
+import { startAutoEndDay } from './autoEndDay.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -884,6 +885,7 @@ ensureSchema()
   .then(() => {
     app.listen(port, '0.0.0.0', () => {
       console.log(`🚀 SmashPang Multi-Group Server running on port ${port}`);
+      startAutoEndDay();
     });
   })
   .catch(err => {

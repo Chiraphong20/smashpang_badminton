@@ -1747,14 +1747,12 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
             rankMemory={rankMemory}
           />
           {!viewingSession && (
-            <GettingStarted gid={getGroupId()} steps={[
-              { id: 'settings', title: 'ตั้งราคาและเลือกโหมดการเล่น', desc: 'ไปที่ "ตั้งค่า" ใส่ค่าสนาม/ค่าลูกต่อคน และเลือกโหมดคิดเงิน (นับเกม, บุฟเฟต์, หารเท่า ฯลฯ) ให้ตรงกับก๊วนของคุณ', cta: 'ไปหน้าตั้งค่า', go: () => setActiveTab('settings') },
-              { id: 'promptpay', title: 'ใส่พร้อมเพย์สำหรับรับเงิน', desc: 'ตั้งเบอร์/เลขพร้อมเพย์ใน "ตั้งค่า" เพื่อให้ระบบสร้าง QR เก็บเงินให้ผู้เล่นสแกนจ่ายได้เลย (ข้ามได้ถ้ารับเงินสด)', cta: 'ตั้งพร้อมเพย์', go: () => setActiveTab('settings'), auto: !!promptPay.id },
-              { id: 'members', title: 'เพิ่มสมาชิกและเลือกระดับมือ', desc: 'กด "เพิ่มสมาชิก" พิมพ์ชื่อได้หลายคน หรือวางรายชื่อจากไลน์ แล้วเลือกระดับมือของแต่ละคน ระบบจะจำระดับมือไว้ให้ครั้งหน้า', cta: 'เพิ่มสมาชิก', go: () => { setImportIsSession(true); setShowImport(true); }, auto: members.length > 0 },
-              { id: 'arrange', title: 'จัดคนลงคอร์ทแล้วเริ่มเกม', desc: 'ไปที่ "จัดคอร์ท" เลือกคอร์ท กด + เลือกผู้เล่น 4 คน (หรือกด "จัดอัตโนมัติ") แล้วกด "เริ่มเกม" ตั้งคิวตีต่อไปไว้ล่วงหน้าได้ด้วยปุ่ม "เพิ่มคิว"', cta: 'ไปจัดคอร์ท', go: () => setActiveTab('courts'), auto: gameHistory.length > 0 || courts.some(c => c.status === 'active') },
-              { id: 'finish', title: 'จบเกมและบันทึกจำนวนลูก', desc: 'พอตีเสร็จกด "จบเกม" ระบบจะคิดค่าสนามและค่าลูกเข้าบิลของแต่ละคนให้อัตโนมัติ ถ้าบันทึกผิดแก้ย้อนหลังได้ที่ "เกมที่ผ่านมา"', cta: 'ไปที่คอร์ท', go: () => setActiveTab('courts'), auto: gameHistory.length > 0 },
-              { id: 'pay', title: 'เก็บเงินผู้เล่น', desc: 'ที่หน้าหลัก กดปุ่มรถเข็น/ชำระเงินของแต่ละคน เลือกเงินสดหรือโอน (แสดง QR ได้) ติ๊กหลายคนเพื่อจ่ายรวมได้ ยอดค้างชำระจะขึ้นสีแดงให้เห็น', cta: 'ไปหน้าหลัก', go: () => setActiveTab('dashboard'), auto: paymentHistory.length > 0 },
-              { id: 'endday', title: 'จบวันและสรุปยอด', desc: 'เมื่อเก็บเงินครบ กด "จบวันและสรุปยอด" ที่หน้าหลัก ระบบจะเก็บสรุปไว้ในหน้า "ประวัติ" และ "สถิติ" ให้ดูย้อนหลังได้', cta: 'ไปหน้าหลัก', go: () => setActiveTab('dashboard') },
+            <GettingStarted gid={getGroupId()} ready={!isInitialLoading && !needsName && !isHelper && sessionMode !== null} steps={[
+              { id: 'members', title: 'เพิ่มสมาชิกที่มาเล่นวันนี้', desc: 'กดปุ่ม "เพิ่มสมาชิก" ที่หน้าหลัก มี 2 วิธี: (1) พิมพ์ชื่อบรรทัดละ 1 คน เพิ่มได้หลายคนพร้อมกัน (2) กดปุ่มเขียว "ลงชื่อจากไลน์" แล้ววางรายชื่อที่ก๊อปจากกลุ่มไลน์ จากนั้นเลือกระดับมือของแต่ละคน ระบบจะจำระดับมือไว้ให้ครั้งหน้า', cta: 'เพิ่มสมาชิกเลย', go: () => { setActiveTab('dashboard'); setImportIsSession(true); setShowImport(true); }, auto: members.length > 0 },
+              { id: 'arrange', title: 'จัดคนลงคอร์ทแล้วเริ่มเกม', desc: 'ไปที่ "จัดคอร์ท" เลือกคอร์ท แล้วกด + เลือกผู้เล่นให้ครบ 4 คน (หรือกด "จัดอัตโนมัติ" ให้ระบบจับคู่ให้) แล้วกด "เริ่มเกม" อยากจัดคนตีต่อไปไว้ล่วงหน้าให้กด "เพิ่มคิว"', cta: 'ไปจัดคอร์ท', go: () => setActiveTab('courts'), auto: gameHistory.length > 0 || courts.some(c => c.status === 'active') },
+              { id: 'finish', title: 'จบเกมและใส่จำนวนลูก', desc: 'ตีเสร็จกด "จบเกม" ระบบจะคิดค่าสนามและค่าลูกเข้าบิลของแต่ละคนให้เอง ถ้าใส่ผิดแก้ย้อนหลังได้ที่ "เกมที่ผ่านมา" ใต้คอร์ท', cta: 'ไปที่คอร์ท', go: () => setActiveTab('courts'), auto: gameHistory.length > 0 },
+              { id: 'pay', title: 'เก็บเงินผู้เล่น', desc: 'ที่หน้าหลัก กดปุ่มรถเข็นของแต่ละคนเพื่อชำระเงิน เลือกเงินสดหรือโอน ติ๊กหลายคนเพื่อจ่ายรวมได้ คนที่ยังไม่จ่ายจะขึ้นเป็น "ค้างชำระ"', cta: 'ไปหน้าหลัก', go: () => setActiveTab('dashboard'), auto: paymentHistory.length > 0 },
+              { id: 'endday', title: 'จบวันและสรุปยอด', desc: 'เก็บเงินครบแล้วกด "จบวันและสรุปยอด" ที่หน้าหลัก ระบบจะเก็บสรุปไว้ในหน้า "ประวัติ" และ "สถิติ" ให้ดูย้อนหลัง', cta: 'ไปหน้าหลัก', go: () => setActiveTab('dashboard') },
             ]} />
           )}
           <AddCourtModal open={showAddCourt} onClose={() => setShowAddCourt(false)} onAdd={addCourt} />
