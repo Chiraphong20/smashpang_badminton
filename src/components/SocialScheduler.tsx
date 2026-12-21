@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ContentStudio, ContentStudioHeader } from './ContentStudio';
 import { format } from 'date-fns';
 import {
   CalendarClock,
@@ -260,6 +261,8 @@ export function SocialScheduler() {
   const [posts, setPosts] = useState<SocialPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(true);
+  const composerRef = useRef<HTMLDivElement>(null);
   const [bannerMsg, setBannerMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Composer state
@@ -338,6 +341,38 @@ export function SocialScheduler() {
     } finally {
       setUploading(false);
     }
+  };
+
+  // รับภาพ+แคปชั่นจาก Content Studio → อัปโหลดเป็น JPEG แล้วใส่ในกล่องสร้างโพสต์
+  const useStudioPost = async ({ title: t, caption: c, jpegDataUrl }: { title: string; caption: string; jpegDataUrl: string }) => {
+    const res = await userApi<{ filename?: string; url?: string; error?: string }>('/admin/social/upload', 'POST', {
+      filename: `smashpang-studio-${Date.now()}.jpg`,
+      contentBase64: jpegDataUrl.slice(jpegDataUrl.indexOf(',') + 1),
+      mimeType: 'image/jpeg',
+    });
+    if (!res.ok || !res.data?.url) {
+      notify('err', `อัปโหลดรูปไม่สำเร็จ: ${res.data?.error || res.status}`);
+      return;
+    }
+    setMediaUrls([res.data.url]);
+    setTitle(t);
+    setCaption(c);
+    notify('ok', 'ใส่รูปและแคปชั่นในกล่องสร้างโพสต์แล้ว เลือกช่องทางและเวลาแล้วกดตั้งเวลาได้เลย');
+    composerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const useStudioVideo = async ({ title: t, caption: c, blob }: { title: string; caption: string; blob: Blob }) => {
+    if (blob.size > 50 * 1024 * 1024) { notify('err', 'วิดีโอใหญ่เกิน 50MB'); return; }
+    const contentBase64 = await readFileAsBase64(new File([blob], 'studio.mp4', { type: 'video/mp4' }));
+    const res = await userApi<{ filename?: string; url?: string; error?: string }>('/admin/social/upload', 'POST', {
+      filename: `smashpang-studio-${Date.now()}.mp4`, contentBase64, mimeType: 'video/mp4',
+    });
+    if (!res.ok || !res.data?.url) { notify('err', `อัปโหลดวิดีโอไม่สำเร็จ: ${res.data?.error || res.status}`); return; }
+    setMediaUrls([res.data.url]);
+    setTitle(t);
+    setCaption(c);
+    notify('ok', 'ใส่วิดีโอและแคปชั่นในกล่องสร้างโพสต์แล้ว เลือกช่องทาง (Reels/TikTok) และเวลาได้เลย');
+    composerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const addManualUrl = () => {
@@ -625,8 +660,17 @@ export function SocialScheduler() {
         )}
       </div>
 
-      {/* 2. Create / Schedule Post Composer */}
+      {/* 1.5 Content Studio: สร้างภาพโปสเตอร์ + แคปชั่น + สคริปต์วิดีโอ */}
       <div className="bg-white rounded-3xl p-5 shadow-sm border border-on-surface/5 space-y-4">
+        <button type="button" onClick={() => setStudioOpen(o => !o)} className="w-full flex items-center justify-between gap-2 text-left">
+          <h2 className="font-headline font-black text-lg"><ContentStudioHeader /></h2>
+          {studioOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </button>
+        {studioOpen && <ContentStudio onUse={useStudioPost} onUseVideo={useStudioVideo} />}
+      </div>
+
+      {/* 2. Create / Schedule Post Composer */}
+      <div ref={composerRef} className="bg-white rounded-3xl p-5 shadow-sm border border-on-surface/5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-headline font-black text-lg flex items-center gap-2">

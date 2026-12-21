@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { toPng } from 'html-to-image';
+import { toJpeg, toPng } from 'html-to-image';
 import { Member } from '../types';
 import { parsePromptPayId } from './promptpay';
 
@@ -30,14 +30,12 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export async function downloadElementPng(
+export async function renderElementDataUrl(
   el: HTMLElement,
-  filename: string,
   backgroundColor = '#ffffff',
   // width: บังคับความกว้างตอนแคปเป็นรูป (px) เช่น 420 = สัดส่วนแนวตั้งแบบรูปที่ส่งกันในมือถือ
-  opts: { width?: number; pixelRatio?: number } = {}
-): Promise<void> {
-  const safeName = filename.replace(/[\\/:*?"<>|]+/g, '-');
+  opts: { width?: number; pixelRatio?: number; type?: 'png' | 'jpeg' } = {}
+): Promise<string> {
   const w = opts.width;
   let target = el;
   let holder: HTMLElement | null = null;
@@ -54,16 +52,22 @@ export async function downloadElementPng(
     document.body.appendChild(holder);
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   }
-  let url: string;
   try {
-    url = await toPng(target, {
-      pixelRatio: opts.pixelRatio ?? 2,
-      backgroundColor,
-      cacheBust: false,
-    });
+    const o = { pixelRatio: opts.pixelRatio ?? 2, backgroundColor, cacheBust: false, quality: 0.92 };
+    return opts.type === 'jpeg' ? await toJpeg(target, o) : await toPng(target, o);
   } finally {
     holder?.remove();
   }
+}
+
+export async function downloadElementPng(
+  el: HTMLElement,
+  filename: string,
+  backgroundColor = '#ffffff',
+  opts: { width?: number; pixelRatio?: number } = {}
+): Promise<void> {
+  const safeName = filename.replace(/[\\/:*?"<>|]+/g, '-');
+  const url = await renderElementDataUrl(el, backgroundColor, opts);
   const a = document.createElement('a');
   a.href = url;
   a.download = safeName;
