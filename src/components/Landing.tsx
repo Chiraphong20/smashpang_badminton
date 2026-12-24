@@ -4,6 +4,8 @@ import { ArrowRight, Users, Wallet, Trophy, MonitorSmartphone, ListChecks, Clipb
 import { Listing, fetchListings } from '../lib/api';
 import { MODE_LABELS, MODE_THEME, SessionMode } from '../types';
 import { GroupCard } from './FindGroups';
+import { UserGuide } from './UserGuide';
+import { hasContact } from '../lib/contact';
 
 // หน้าแรกของเว็บ (landing page): แนะนำแอป + ก๊วนที่ใช้ระบบ
 const MODES = Object.keys(MODE_LABELS) as SessionMode[];
@@ -54,6 +56,8 @@ export function Landing() {
           <div className="flex items-center gap-2 sm:gap-6 text-sm font-bold">
             <a href="#modes" className="hidden md:block text-gray-500 hover:text-gray-900">รูปแบบก๊วน</a>
             <a href="#features" className="hidden md:block text-gray-500 hover:text-gray-900">ฟีเจอร์</a>
+            <a href="#guide" className="hidden sm:block text-gray-500 hover:text-gray-900">คู่มือ</a>
+            {hasContact() && <a href="#contact" className="hidden md:block text-gray-500 hover:text-gray-900">ติดต่อ</a>}
             <a href="?find" className="text-gray-500 hover:text-gray-900">หาก๊วน</a>
             <a href="?account" className="text-gray-500 hover:text-gray-900">เจ้าของก๊วน</a>
             <a href="?join" className="px-5 py-2.5 rounded-xl bg-primary text-white hover:brightness-110">เข้าสู่ระบบ</a>
@@ -158,6 +162,8 @@ export function Landing() {
           </div>
         </div>
       </section>
+
+      <UserGuide />
 
       <section id="groups" className="py-16">
         <div className="max-w-6xl mx-auto px-6 space-y-10">
