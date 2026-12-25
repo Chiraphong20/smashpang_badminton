@@ -43,7 +43,7 @@ export function HallOfFame({ gameHistory, sessionHistory, paymentHistory, onClos
     const pay = new Set<string>();
     const allPay = [...sessionHistory.flatMap(s => s.paymentHistory || []), ...paymentHistory];
     for (const p of allPay) {
-      if (pay.has(p.id)) continue; pay.add(p.id);
+      if (p.settledLater || pay.has(p.id)) continue; pay.add(p.id);
       get(p.memberName).spent += p.amount;
     }
     const list = [...stats.values()];

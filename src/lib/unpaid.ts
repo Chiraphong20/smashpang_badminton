@@ -1,4 +1,4 @@
-import { Member, SessionRecord } from '../types';
+import { Member, PaymentRecord, SessionRecord } from '../types';
 
 export interface UnpaidItem {
   /** คีย์ไม่ซ้ำของรายการ — วันนี้ = today:<memberId> · วันก่อนหน้า = <sessionId>:<memberId> */
@@ -55,21 +55,39 @@ export function computeUnpaid(members: Member[], sessionHistory: SessionRecord[]
   return out.sort((a, b) => b.total - a.total);
 }
 
+/** เงินที่รับจากยอดค้างของวันก่อน — ไม่ใช่ยอดของวันที่รับเงิน (ยอดนั้นนับอยู่ในวันที่ตีแล้ว) */
+export const isPastDebt = (p: PaymentRecord) => !!p.settles?.length || !!p.note?.startsWith('ชำระยอดค้างวันที่');
+/** รายการรับเงินของวันนั้นจริงๆ ไม่รวมเงินค้างของวันก่อน */
+export const dayPayments = (ps: PaymentRecord[]) => ps.filter(p => !isPastDebt(p));
+export const sumPayments = (ps: PaymentRecord[]) => ps.reduce((a, p) => a + p.amount, 0);
+
+/** ปิดยอดค้างที่จ่ายแล้วลงในวันที่ตี: สมาชิกเป็น "ชำระแล้ว" + มีรายการรับเงินแทน → ยอดรวมของวันนั้นเท่าเดิม */
+export function applySettled(s: SessionRecord, settled: Iterable<string>, onUse?: (key: string) => void): SessionRecord {
+  const done = new Set(settled);
+  const paid: PaymentRecord[] = [];
+  const membersSnapshot = (s.membersSnapshot || []).map(m => {
+    const key = `${s.id}:${m.id}`;
+    if (!done.has(key)) return m;
+    onUse?.(key);
+    if (m.balance <= 0 || m.status === 'paid') return m;
+    paid.push({
+      id: `settled-${key}`, memberId: m.id, memberName: m.name, memberRank: m.rank, amount: m.balance, timestamp: s.date, method: 'Cash',
+      note: 'ชำระภายหลัง', settledLater: true,
+      details: { courtBalance: m.courtBalance, shuttleBalance: m.shuttleBalance, snackHistory: m.snackHistory || [] },
+    });
+    return {
+      ...m, status: 'paid' as const, balance: 0, courtBalance: 0, shuttleBalance: 0, snackBalance: 0,
+      totalCourt: m.totalCourt ?? m.courtBalance, totalShuttle: m.totalShuttle ?? m.shuttleBalance, totalSnack: m.totalSnack ?? m.snackBalance,
+    };
+  });
+  return { ...s, membersSnapshot, paymentHistory: [...paid, ...(s.paymentHistory || [])] };
+}
+
 /** ก่อนรวมชื่อซ้ำ: ปิดยอดที่กดชำระไปแล้วของคนกลุ่มนี้ลงในประวัติจริง แล้วเอาคีย์ออก — กันยอดที่จ่ายแล้วกลับมาค้าง หรือยอดที่ยังค้างถูกซ่อน */
 export function bakeSettled(sessionHistory: SessionRecord[], settled: string[], memberIds: string[]): { sessionHistory: SessionRecord[]; settled: string[] } {
-  const ids = new Set(memberIds), done = new Set(settled);
+  const ids = new Set(memberIds);
+  const mine = settled.filter(k => ids.has(k.slice(k.indexOf(':') + 1)));
   const used = new Set<string>();
-  const next = sessionHistory.map(s => ({
-    ...s,
-    membersSnapshot: (s.membersSnapshot || []).map(m => {
-      const key = `${s.id}:${m.id}`;
-      if (!ids.has(m.id) || !done.has(key)) return m;
-      used.add(key);
-      return {
-        ...m, status: 'paid' as const, balance: 0, courtBalance: 0, shuttleBalance: 0, snackBalance: 0,
-        totalCourt: m.totalCourt ?? m.courtBalance, totalShuttle: m.totalShuttle ?? m.shuttleBalance, totalSnack: m.totalSnack ?? m.snackBalance,
-      };
-    }),
-  }));
+  const next = sessionHistory.map(s => applySettled(s, mine, k => used.add(k)));
   return { sessionHistory: next, settled: settled.filter(k => !used.has(k)) };
 }

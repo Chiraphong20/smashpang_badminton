@@ -76,10 +76,10 @@ export function GroupNameSetup({ onSave }: { onSave: (name: string, setup: Setup
                       className="order-2 sm:order-none w-9 h-9 shrink-0 rounded-full text-on-surface/40 hover:text-red-500 hover:bg-red-50 text-lg leading-none">×</button>
                   )}
                   {r.day !== '' && (
-                    <div className="order-3 sm:order-none basis-full sm:basis-auto flex items-center gap-2">
-                      <input type="time" value={r.start} onChange={e => setRow(i, { start: e.target.value })} className={cn(field, 'flex-1 min-w-0')} />
+                    <div className="order-3 sm:order-none basis-full sm:basis-auto min-w-0 flex items-center gap-1.5 sm:gap-2">
+                      <input type="time" value={r.start} onChange={e => setRow(i, { start: e.target.value })} className={cn(field, 'flex-1 w-0 sm:flex-none sm:w-auto min-w-0 px-2 sm:px-3 text-sm sm:text-base')} />
                       <span className="font-bold text-on-surface/40">–</span>
-                      <input type="time" value={r.end} onChange={e => setRow(i, { end: e.target.value })} className={cn(field, 'flex-1 min-w-0')} />
+                      <input type="time" value={r.end} onChange={e => setRow(i, { end: e.target.value })} className={cn(field, 'flex-1 w-0 sm:flex-none sm:w-auto min-w-0 px-2 sm:px-3 text-sm sm:text-base')} />
                     </div>
                   )}
                 </div>

@@ -5,6 +5,7 @@ import { format } from 'date-fns';
 import { th } from 'date-fns/locale';
 import { BarChart3, Trophy, Wallet, Swords, Calculator, CalendarRange, Layers, ListOrdered, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ImageDown } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { dayPayments, sumPayments } from '../lib/unpaid';
 import { appHostLabel, downloadElementPng } from '../lib/share';
 import { PlayerProfileModal } from './PlayerProfileModal';
 import { Avatar } from './Avatar';
@@ -149,7 +150,7 @@ export function StatsTab({ groupName, members, gameHistory, sessionHistory, paym
 
   const podium = sorted.filter(r => valueOf(r) > 0).slice(0, 3);
   const totalSpent = rows.reduce((s, r) => s + r.spent, 0);
-  const totalPaid = isToday ? paymentHistory.reduce((s, p) => s + p.amount, 0) : null;
+  const totalPaid = isToday ? sumPayments(dayPayments(paymentHistory)) : null;
   const playersWithGames = rows.filter(r => r.games > 0);
   const avgGames = playersWithGames.length ? games.reduce((s, g) => s + g.players.length, 0) / (isToday ? Math.max(1, members.filter(m => m.status !== 'away').length) : playersWithGames.length) : 0;
   const maxGames = Math.max(1, ...rows.map(r => r.games));

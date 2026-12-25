@@ -18,7 +18,7 @@ import { HallOfFame } from './components/HallOfFame';
 import { CommandPalette, Command } from './components/CommandPalette';
 import { ThemePicker } from './components/ThemePicker';
 import { THEMES, getTheme, applyTheme, setTheme } from './lib/themes';
-import { computeUnpaid, bakeSettled } from './lib/unpaid';
+import { computeUnpaid, bakeSettled, applySettled, dayPayments, sumPayments } from './lib/unpaid';
 import { contactLink } from './lib/contact';
 import { Landing } from './components/Landing';
 import { apiFetch, apiJson, getUserToken, userApi, Me, getGroupId, getToken, clearToken, clearUserToken, isQueueMode, isSignupMode, fetchGroupInfo, rememberGroup, groupUrl, formatSlot, ListingSlot, fetchPlan, PlanInfo, getGroupRole, consumeLoginHash } from './lib/api';
@@ -836,7 +836,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
     return false;
   };
 
-  // รับเงินยอดค้างของวันก่อนหน้า: ปิดรายการค้าง + บันทึกเป็นรายรับของวันนี้ (วันที่ได้เงินจริง)
+  // รับเงินยอดค้างของวันก่อนหน้า: ปิดรายการค้าง + เก็บรายการรับเงินไว้ (ไม่นับรวมในยอดของวันนี้ เพราะยอดนั้นอยู่ในวันที่ตีแล้ว)
   const settlePastDebt = (keys: string[]) => {
     const fresh = keys.filter(k => !settledUnpaid.includes(k));
     const records: PaymentRecord[] = [];
@@ -1874,7 +1874,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
               <div className="bg-white/10 p-4 rounded-2xl">
                 <p className="text-xs font-bold text-white/70 mb-1">รายรับวันนี้</p>
                 <p className="text-2xl font-headline font-black text-white">
-                  ฿{(members.reduce((a, m) => a + m.balance, 0) + paymentHistory.reduce((a, r) => a + r.amount, 0)).toLocaleString()}
+                  ฿{(members.reduce((a, m) => a + m.balance, 0) + sumPayments(dayPayments(paymentHistory))).toLocaleString()}
                 </p>
               </div>
             ) : (
@@ -2008,7 +2008,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                     onUpdateRank={updateMemberRank}
                     onRemoveSnack={removeSnackFromMember}
                     onUpdateSnackPrice={updateSnackPrice}
-                    viewingSession={viewingSession}
+                    viewingSession={viewingSession && applySettled(viewingSession, settledUnpaid)}
                     onCloseSession={() => setViewingSession(null)}
                     sessionHistory={sessionHistory}
                     onViewSession={(s) => setViewingSession(s)}

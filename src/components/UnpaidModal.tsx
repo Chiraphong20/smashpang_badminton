@@ -138,7 +138,7 @@ export function UnpaidModal({ people, readOnly, onSettle, onGoCollect, onClose }
                           <span className="flex-1 min-w-0 font-semibold text-on-surface/70">{i.games} เกม · สนาม {fmt(i.court)} · ลูก {fmt(i.shuttle)} · น้ำ/ขนม {fmt(i.snack)}</span>
                           <span className="font-black text-red-500 shrink-0">{fmt(i.amount)}</span>
                           {!i.today && !readOnly && (
-                            <button onClick={() => { if (confirm(`ยืนยันว่า ${p.name} ชำระยอดวันที่ ${dayTxt(i.date)} (${fmt(i.amount)}) แล้ว?\nระบบจะบันทึกเป็นรายรับของวันนี้`)) onSettle([i.key]); }}
+                            <button onClick={() => { if (confirm(`ยืนยันว่า ${p.name} ชำระยอดวันที่ ${dayTxt(i.date)} (${fmt(i.amount)}) แล้ว?\nยอดนี้นับอยู่ในวันที่ตีแล้ว จึงไม่รวมในยอดของวันนี้`)) onSettle([i.key]); }}
                               className="px-3 py-2 rounded-xl bg-green-100 text-green-700 font-black shrink-0">ชำระแล้ว</button>
                           )}
                         </div>
@@ -149,7 +149,7 @@ export function UnpaidModal({ people, readOnly, onSettle, onGoCollect, onClose }
               );
             })}
           </div>
-          <p className="text-[11px] text-on-surface/40 font-semibold">ยอดของวันนี้ ให้กดชำระที่หน้าหลักตามปกติ รายการวันก่อนหน้าที่เก็บเงินได้แล้ว กด "ชำระแล้ว" ระบบจะบันทึกเป็นรายรับของวันนี้</p>
+          <p className="text-[11px] text-on-surface/40 font-semibold">ยอดของวันนี้ ให้กดชำระที่หน้าหลักตามปกติ รายการวันก่อนหน้าที่เก็บเงินได้แล้ว กด "ชำระแล้ว" ยอดนี้นับอยู่ในวันที่ตีแล้ว จึงไม่รวมในยอดของวันนี้</p>
         </div>
         {shown.length > SIZES[0] && (
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 sm:px-6 py-3 border-t border-on-surface/10 bg-white">

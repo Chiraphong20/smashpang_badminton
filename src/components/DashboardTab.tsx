@@ -5,6 +5,7 @@ import {
   Trash2, ShoppingCart, UserPlus, Clock, Trophy, FileText, ChevronLeft, Bolt, Banknote, X, Plus, RefreshCw, Monitor, Cloud, Upload, Download, CheckCircle2, History, Gift, BarChart3, ChevronRight, Share2, ImageDown, ArrowLeftRight, Lock, Pencil, QrCode, Swords } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
+import { dayPayments, isPastDebt, sumPayments } from '../lib/unpaid';
 import { Member, Court, PaymentRecord, GameRecord, Snack, Rank, RANK_COLORS, RANK_LEVEL_LABELS, SessionRecord, SessionMode, ModeConfig, MODE_LABELS, MODE_THEME, PlayerProfile } from '../types';
 import { activeRanks, rankLabel, rankWeight, usableRank } from '../lib/ranks';
 import { format } from 'date-fns';
@@ -832,7 +833,8 @@ export function DashboardTab({
   const waitingPlayers = currentMembers.filter(m => m.status === 'waiting').length;
   const activeCourts = courts.filter(c => c.players.some(Boolean)).length;
   const totalPending = currentMembers.reduce((a, m) => a + m.balance, 0);
-  const totalPaid = currentPayments.reduce((a, r) => a + r.amount, 0);
+  const totalPaid = sumPayments(dayPayments(currentPayments));
+  const pastDebtPaid = sumPayments(currentPayments.filter(isPastDebt)); // เงินค้างของวันก่อนที่รับวันนี้ แสดงแยก ไม่รวมในยอดวันนี้
   
   // Total Revenue: Sum of pending debts and already received payments
   const totalRevenue = totalPending + totalPaid;
@@ -1131,6 +1133,7 @@ export function DashboardTab({
           <div className="min-w-0">
             <p className="text-xs font-bold opacity-80">ยอดเก็บจากลูกค้า (รวม)</p>
             <p className="text-4xl font-headline font-black leading-tight">฿{totalRevenue.toLocaleString()}</p>
+            {pastDebtPaid > 0 && <p className="text-xs font-bold opacity-80 mt-1">รับยอดค้างวันก่อน ฿{pastDebtPaid.toLocaleString()} (ไม่รวมในยอดนี้)</p>}
           </div>
         </div>
         {[

@@ -111,6 +111,8 @@ export interface PaymentRecord {
   covers?: Array<{ id: string; name: string; amount: number }>;
   /** รับชำระยอดค้างของวันก่อนหน้า: คีย์รายการค้างที่ปิดด้วยเงินก้อนนี้ (ดู lib/unpaid.ts) */
   settles?: string[];
+  /** รายการแทนในวันที่ตี ของยอดค้างที่มาจ่ายทีหลัง (เงินจริงอยู่ที่รายการ settles ของวันที่รับ) */
+  settledLater?: boolean;
   details?: {
     courtBalance: number;
     shuttleBalance: number;
