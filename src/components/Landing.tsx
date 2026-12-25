@@ -79,7 +79,7 @@ export function Landing() {
             <a href="?join" className="inline-flex items-center gap-2 px-7 py-4 rounded-xl bg-primary text-white font-headline font-black hover:brightness-110">เข้าสู่ระบบ / สมัครใช้งาน <ArrowRight size={18} /></a>
             <a href="?find" className="inline-flex items-center px-7 py-4 rounded-xl border-2 border-gray-200 font-headline font-black text-gray-700 hover:bg-gray-50">หาก๊วนตีแบด</a>
           </div>
-          <div className="max-w-xs"><InstallApp /></div>
+          <div className="max-w-xs"><InstallApp always /></div>
           <p className="text-sm text-gray-400">เป็นเจ้าของก๊วน? <a href="?account" className="font-black text-primary hover:underline">สมัครสมาชิก / เข้าสู่ระบบ</a></p>
         </div>
         <div className="space-y-4">

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { X, Plus, Copy } from 'lucide-react';
 import { WalletState, WalletEntry, walletKey } from '../types';
-import { addWalletEntry, walletTotals } from '../lib/wallet';
+import { addWalletEntry, walletTotals, outstandingDebts } from '../lib/wallet';
 import { cn } from '../lib/utils';
 
 type Filter = 'all' | 'debt' | 'credit';
@@ -44,7 +44,11 @@ export function WalletModal({ wallet, todayNames, readOnly, onChange, onClose }:
   const copySummary = async () => {
     const debtors = Object.values(wallet).filter(a => a.balance < 0).sort((x, y) => x.balance - y.balance);
     const text = debtors.length === 0 ? 'ไม่มียอดค้างจ่าย 🎉'
-      : `📋 ยอดค้างจ่ายก๊วน\n${debtors.map((a, i) => `${i + 1}. ${a.name} ${fmt(a.balance)}`).join('\n')}\nรวม ${fmt(-debtors.reduce((s, a) => s + a.balance, 0))}`;
+      : `📋 ยอดค้างจ่ายก๊วน\n${debtors.map((a, i) => {
+        const o = outstandingDebts(a);
+        const parts = [o.court > 0 && `สนาม ${fmt(o.court)}`, o.shuttle > 0 && `ลูก ${fmt(o.shuttle)}`, o.snack > 0 && `น้ำ/ขนม ${fmt(o.snack)}`].filter(Boolean).join(' ');
+        return `${i + 1}. ${a.name} ${fmt(a.balance)}${o.days ? ` (ค้าง ${o.days} วัน)` : ''}${parts ? ` [${parts}]` : ''}`;
+      }).join('\n')}\nรวม ${fmt(-debtors.reduce((s, a) => s + a.balance, 0))}`;
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { window.prompt('คัดลอกข้อความนี้', text); }
   };
 
@@ -93,7 +97,10 @@ export function WalletModal({ wallet, todayNames, readOnly, onChange, onClose }:
               return (
                 <div key={a.key} className="rounded-2xl border-2 border-primary/10 overflow-hidden">
                   <button onClick={() => { setOpen(isOpen ? null : a.key); setAct(null); }} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-background">
-                    <span className="flex-1 min-w-0 truncate font-black text-on-surface">{a.name}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block truncate font-black text-on-surface">{a.name}</span>
+                      {a.balance < 0 && (() => { const o = outstandingDebts(a); return o.days > 0 ? <span className="block text-[11px] font-semibold text-red-400">ค้าง {o.days} วัน · ตั้งแต่ {new Date(o.since).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}</span> : null; })()}
+                    </span>
                     <span className={cn('px-3 py-1 rounded-full text-sm font-black', a.balance < 0 ? 'bg-red-100 text-red-600' : a.balance > 0 ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400')}>
                       {a.balance < 0 ? `ค้าง ${fmt(a.balance)}` : a.balance > 0 ? `เครดิต ${fmt(a.balance)}` : '฿0'}
                     </span>
@@ -114,6 +121,33 @@ export function WalletModal({ wallet, todayNames, readOnly, onChange, onClose }:
                           <button onClick={() => submit(a.name)} className="px-4 py-2 rounded-xl bg-primary text-white font-black text-sm">บันทึก</button>
                         </div>
                       )}
+                      {a.balance < 0 && (() => {
+                        const o = outstandingDebts(a);
+                        if (o.items.length === 0) return null;
+                        return (
+                          <div className="rounded-xl bg-red-50 p-3 space-y-2">
+                            <p className="text-xs font-black text-red-600">รายการที่ยังไม่ชำระ · ค้าง {o.days} วัน · รวม {fmt(a.balance)}</p>
+                            {(o.court > 0 || o.shuttle > 0 || o.snack > 0) && (
+                              <div className="flex flex-wrap gap-1.5 text-[11px] font-black">
+                                {o.court > 0 && <span className="px-2 py-0.5 rounded-full bg-white text-red-500">ค่าสนาม {fmt(o.court)}</span>}
+                                {o.shuttle > 0 && <span className="px-2 py-0.5 rounded-full bg-white text-red-500">ค่าลูก {fmt(o.shuttle)}</span>}
+                                {o.snack > 0 && <span className="px-2 py-0.5 rounded-full bg-white text-red-500">ค่าน้ำ/ขนม {fmt(o.snack)}</span>}
+                              </div>
+                            )}
+                            <div className="space-y-1">
+                              {o.items.map(({ entry, remaining }) => (
+                                <div key={entry.id} className="flex items-start gap-2 text-xs">
+                                  <span className="text-on-surface/50 w-14 shrink-0">{new Date(entry.ts).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}</span>
+                                  <span className="flex-1 min-w-0 text-on-surface/70 font-semibold">
+                                    {entry.parts ? `${entry.parts.games} เกม · สนาม ${fmt(entry.parts.court)} · ลูก ${fmt(entry.parts.shuttle)} · น้ำ/ขนม ${fmt(entry.parts.snack)}` : (entry.note || 'ค้างจ่าย')}
+                                  </span>
+                                  <span className="font-black text-red-500 shrink-0">{fmt(remaining)}{remaining < -entry.amount ? ' (เหลือ)' : ''}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
                       <div className="space-y-1 max-h-48 overflow-y-auto">
                         {a.entries.length === 0 && <p className="text-xs text-on-surface/30 font-semibold">ยังไม่มีประวัติ</p>}
                         {a.entries.map(e => (

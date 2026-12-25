@@ -4,10 +4,11 @@ import { cn } from '../lib/utils';
 import { useInstall } from '../lib/pwa';
 
 /** ปุ่มติดตั้งเป็นแอป (PWA): Chrome/Edge กดติดตั้งได้เลย · iPhone/iPad บอกวิธีเพิ่มลงหน้าจอหลัก · เปิดในแอปอยู่แล้วจะไม่แสดง */
-export function InstallApp({ variant = 'light', collapsed = false }: { variant?: 'light' | 'dark'; collapsed?: boolean }) {
+export function InstallApp({ variant = 'light', collapsed = false, always = false }: { variant?: 'light' | 'dark'; collapsed?: boolean; always?: boolean }) {
   const { installed, canInstall, ios, install } = useInstall();
   const [hint, setHint] = useState(false);
-  if (installed || (!canInstall && !ios)) return null;
+  // always = แสดงปุ่มเสมอ (หน้าแรก) — ถ้าเบราว์เซอร์ติดตั้งให้ไม่ได้ ให้ขึ้นวิธีติดตั้งเอง
+  if (installed || (!always && !canInstall && !ios)) return null;
 
   const dark = variant === 'dark';
   return (
@@ -21,7 +22,9 @@ export function InstallApp({ variant = 'light', collapsed = false }: { variant?:
       </button>
       {hint && !canInstall && (
         <p className={cn('mt-2 text-xs font-semibold leading-relaxed px-2', dark ? 'text-white/60' : 'text-gray-500')}>
-          บน iPhone/iPad: แตะปุ่มแชร์ <b>⎋</b> ในเบราว์เซอร์ แล้วเลือก “เพิ่มลงในหน้าจอโฮม”
+          {ios
+            ? <>บน iPhone/iPad: แตะปุ่มแชร์ <b>⎋</b> ในเบราว์เซอร์ Safari แล้วเลือก “เพิ่มลงในหน้าจอโฮม”</>
+            : <>บน Android/คอม: เปิดด้วย Chrome หรือ Edge แล้วกดเมนู <b>⋮</b> → “ติดตั้งแอป” หรือ “เพิ่มลงในหน้าจอหลัก” (ถ้าเปิดจากแอป LINE/Facebook ให้กด “เปิดในเบราว์เซอร์” ก่อน)</>}
         </p>
       )}
     </div>

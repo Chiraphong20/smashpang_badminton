@@ -227,6 +227,8 @@ export interface WalletEntry {
   /** บวก = เครดิตเพิ่ม/หนี้ลด · ลบ = เครดิตลด/หนี้เพิ่ม */
   amount: number;
   note?: string;
+  /** รายละเอียดยอดค้าง (type = debt): ค่าสนาม / ค่าลูก / ค่าน้ำ-ขนม และจำนวนเกม */
+  parts?: { court: number; shuttle: number; snack: number; games: number };
 }
 export interface WalletAccount {
   name: string;

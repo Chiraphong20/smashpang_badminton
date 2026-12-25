@@ -1566,7 +1566,8 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
     const targets = members.filter(m => ids.includes(m.id) && m.balance > 0);
     if (targets.length === 0) return;
     const dateTxt = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
-    setWallet(prev => targets.reduce((w, m) => addWalletEntry(w, m.name, 'debt', -m.balance, `ค้างจ่าย ${dateTxt} · ${m.gamesPlayed} เกม`), prev));
+    setWallet(prev => targets.reduce((w, m) => addWalletEntry(w, m.name, 'debt', -m.balance, `ค้างจ่าย ${dateTxt} · ${m.gamesPlayed} เกม`,
+      { court: m.courtBalance, shuttle: m.shuttleBalance, snack: m.snackBalance, games: m.gamesPlayed }), prev));
     const main = members.find(m => m.id === memberId);
     const total = targets.reduce((n, m) => n + m.balance, 0);
     if (main) {
@@ -1929,6 +1930,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                     sessionHistory={sessionHistory}
                     onViewSession={(s) => setViewingSession(s)}
                     onProcessPayment={processPayment}
+                    quickActions={extraItems}
                     walletOn={walletOn}
                     walletCredit={(name) => walletBalance(wallet, name)}
                     onPayLater={payLater}

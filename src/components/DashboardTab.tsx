@@ -38,6 +38,8 @@ interface Props {
   onProcessPayment: (memberId: string, amount: number, method?: string, otherMemberIds?: string[]) => void;
   /** Wallet / PayLater (เปิดเมื่อก๊วนเปิดฟีเจอร์ wallet) */
   walletOn?: boolean;
+  /** ปุ่มลัด (Wallet / Hall of Fame / ธีม / ค้นหาคำสั่ง) แสดงบนหน้าหลัก */
+  quickActions?: { key: string; icon: any; label: string; badge?: number; run: () => void }[];
   walletCredit?: (name: string) => number;
   onPayLater?: (memberId: string, otherMemberIds: string[]) => void;
   onPayCredit?: (memberId: string, otherMemberIds: string[]) => void;
@@ -650,7 +652,7 @@ export function DashboardTab({
   members, courts, snacks, paymentHistory, gameHistory,
   onAddSnack, onUpdateRank, onRemoveSnack, onUpdateSnackPrice, viewingSession, onCloseSession,
   sessionHistory, onViewSession,
-  onProcessPayment, onReOpen, onPullSession, walletOn = false, walletCredit, onPayLater, onPayCredit,
+  onProcessPayment, onReOpen, onPullSession, walletOn = false, quickActions = [], walletCredit, onPayLater, onPayCredit,
   onAddCourt, isSidebarCollapsed, onCheckIn, onRemove, onResetDay,
   onClearBoard, onUpdateGame,
   isSyncing, onImportLine,
@@ -900,6 +902,17 @@ export function DashboardTab({
 
   return (
     <div className="space-y-4">
+      {quickActions.length > 0 && !isReadOnly && (
+        <div className="flex flex-wrap gap-2" aria-label="ปุ่มลัด">
+          {quickActions.map(a => (
+            <button key={a.key} onClick={a.run}
+              className="relative inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white border border-on-surface/5 shadow-sm text-sm font-black text-primary hover:bg-primary/5 transition-colors">
+              <a.icon size={17} className="shrink-0" /> {a.label}
+              {!!a.badge && a.badge > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-black flex items-center justify-center">{a.badge}</span>}
+            </button>
+          ))}
+        </div>
+      )}
       {/* Dashboard Header with Session Selector (Compact) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white px-4 sm:px-6 py-4 rounded-3xl shadow-sm border border-on-surface/5">
         <div className="relative flex items-center gap-4 min-w-0 sm:pr-28">
