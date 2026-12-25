@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ModeIcon } from './Ico';
 import { InstallHeroButton } from './InstallApp';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowRight, BadgeCheck, Users, Wallet, Trophy, MonitorSmartphone, ListChecks, ClipboardPaste } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Users, Wallet, Trophy, MonitorSmartphone, ListChecks, Star, ClipboardPaste } from 'lucide-react';
 import { Listing, fetchListings } from '../lib/api';
 import { MODE_LABELS, MODE_THEME, SessionMode } from '../types';
 import { GroupCard } from './FindGroups';
@@ -11,6 +11,13 @@ import { hasContact } from '../lib/contact';
 
 // หน้าแรกของเว็บ (landing page): แนะนำแอป + ก๊วนที่ใช้ระบบ
 const MODES = Object.keys(MODE_LABELS) as SessionMode[];
+/** โหมดที่ผู้จัดก๊วนใช้บ่อย — ติดป้ายเด่นและค้างบนภาพใหญ่นานกว่าโหมดอื่น */
+const POPULAR: SessionMode = 'perGame';
+const PopularTag = ({ text = 'ผู้จัดใช้บ่อย', className = '' }: { text?: string; className?: string }) => (
+  <span className={`inline-flex items-center gap-1 rounded-full bg-[#c6f135] text-[#1b2a6b] font-black whitespace-nowrap shadow-md ${className}`}>
+    <Star size={12} fill="currentColor" className="shrink-0" /> {text}
+  </span>
+);
 
 const MODE_TAGLINE: Record<SessionMode, string> = {
   perGame: 'จับคู่ นับเกม คิดค่าคอร์ดและค่าลูกตามที่ตีจริง',
@@ -42,9 +49,9 @@ export function Landing() {
 
   useEffect(() => {
     if (picked) return;
-    const t = setInterval(() => setMode(m => MODES[(MODES.indexOf(m) + 1) % MODES.length]), 4500);
-    return () => clearInterval(t);
-  }, [picked]);
+    const t = setTimeout(() => setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]), mode === POPULAR ? 9000 : 4000);
+    return () => clearTimeout(t);
+  }, [picked, mode]);
 
   const pick = (m: SessionMode) => { setPicked(true); setMode(m); };
 
@@ -102,15 +109,17 @@ export function Landing() {
             <span className="absolute left-4 top-4 px-4 py-1.5 rounded-full text-white text-sm font-black shadow-md" style={{ backgroundColor: shown.color }}>
               <ModeIcon mode={mode} /> โหมด{MODE_LABELS[mode]}
             </span>
+            {mode === POPULAR && <PopularTag className="absolute right-4 top-4 px-3.5 py-1.5 text-sm" />}
           </div>
           <div className="grid grid-cols-4 gap-3">
             {MODES.map(m => {
               const t = MODE_THEME[m];
               const on = m === mode;
               return (
-                <button key={m} onClick={() => pick(m)} aria-pressed={on} aria-label={MODE_LABELS[m]}
-                  className="rounded-2xl p-2 border-2 transition-all hover:-translate-y-0.5 hover:shadow-md"
-                  style={{ borderColor: on ? t.color : 'transparent', backgroundColor: on ? t.soft : '#ffffffaa' }}>
+                <button key={m} onClick={() => pick(m)} aria-pressed={on} aria-label={m === POPULAR ? `${MODE_LABELS[m]} ผู้จัดใช้บ่อย` : MODE_LABELS[m]}
+                  className="relative rounded-2xl p-2 border-2 transition-all hover:-translate-y-0.5 hover:shadow-md"
+                  style={{ borderColor: on || m === POPULAR ? t.color : 'transparent', backgroundColor: on ? t.soft : '#ffffffaa', boxShadow: m === POPULAR ? '0 0 0 3px #c6f135' : undefined }}>
+                  {m === POPULAR && <PopularTag text="ใช้บ่อย" className="absolute z-10 left-1/2 -translate-x-1/2 -top-3 px-2.5 py-0.5 text-[11px]" />}
                   <img src={`/modes/${m}-mascot.webp`} alt="" draggable={false} className="w-full aspect-square object-contain" />
                   <span className="block text-xs font-black text-center" style={{ color: t.color }}>{MODE_LABELS[m]}</span>
                 </button>
@@ -133,10 +142,11 @@ export function Landing() {
               return (
                 <button key={m} onClick={() => pick(m)} aria-pressed={on}
                   className="text-left rounded-3xl overflow-hidden bg-white border-2 transition-all hover:-translate-y-1 hover:shadow-lg"
-                  style={{ borderColor: on ? t.color : t.soft }}>
+                  style={{ borderColor: on || m === POPULAR ? t.color : t.soft, boxShadow: m === POPULAR ? '0 0 0 4px #c6f135' : undefined }}>
                   <div className="relative h-44 flex items-end justify-center" style={{ backgroundColor: t.soft }}>
                     <img src={`/modes/${m}-scene.jpg`} alt="" draggable={false} className="absolute inset-0 w-full h-full object-cover opacity-30" />
                     <img src={`/modes/${m}-mascot.webp`} alt={`ตัวการ์ตูนโหมด${MODE_LABELS[m]}`} draggable={false} className="relative h-40 w-auto object-contain drop-shadow-lg" />
+                    {m === POPULAR && <PopularTag className="absolute left-3 top-3 px-3 py-1 text-xs" />}
                   </div>
                   <div className="p-5 space-y-2">
                     <h3 className="font-headline font-black text-2xl" style={{ color: t.color }}><ModeIcon mode={m} /> {MODE_LABELS[m]}</h3>
