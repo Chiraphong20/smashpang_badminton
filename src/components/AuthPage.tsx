@@ -196,7 +196,7 @@ export function AuthPage({ notice, onBack, onDone }: Props) {
             {social.line && (
               <a href={`${API_BASE}/api/auth/line`} className="flex items-center justify-center gap-2.5 w-full py-3.5 rounded-xl bg-[#06C755] text-white font-black hover:brightness-95 transition-all">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden><path d="M12 2C6.48 2 2 5.64 2 10.1c0 4 3.55 7.35 8.35 7.98.33.07.77.22.88.5.1.25.07.65.03.9l-.14.85c-.04.25-.2.98.86.53 1.06-.45 5.72-3.37 7.8-5.77C21.2 13.4 22 11.85 22 10.1 22 5.64 17.52 2 12 2z"/></svg>
-                เข้าสู่ระบบด้วย LINE (1 คลิก)
+                เข้าสู่ระบบด้วย LINE
               </a>
             )}
             {social.facebook && (
