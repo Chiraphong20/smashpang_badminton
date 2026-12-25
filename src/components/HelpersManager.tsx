@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { UserPlus, X } from 'lucide-react';
+import { SettingsCard } from './SettingsUI';
 import { userApi, getGroupId } from '../lib/api';
 
 interface Helper { id: string; username: string | null; email: string | null; displayName: string }
@@ -42,11 +43,7 @@ export function HelpersManager() {
   };
 
   return (
-    <section className="bg-white rounded-[2rem] p-4 sm:p-6 shadow-sm border border-on-surface/5 space-y-4">
-      <div>
-        <h3 className="font-headline font-black text-lg flex items-center gap-2">🤝 ผู้ช่วยจัดก๊วน</h3>
-        <p className="text-xs font-semibold text-on-surface/50">ผู้ช่วยเข้าก๊วนนี้ด้วยบัญชีของตัวเอง จัดคอร์ท จัดผู้เล่น และเก็บเงินได้ แต่แก้ชื่อก๊วน พร้อมเพย์ ประกาศ และล้างข้อมูลไม่ได้</p>
-      </div>
+    <SettingsCard title="ผู้ช่วยจัดก๊วน" desc="ผู้ช่วยเข้าก๊วนนี้ด้วยบัญชีของตัวเอง จัดคอร์ท จัดผู้เล่น และเก็บเงินได้ แต่แก้ชื่อก๊วน พร้อมเพย์ ประกาศ และล้างข้อมูลไม่ได้">
       <form onSubmit={add} className="flex gap-2">
         <input value={ident} onChange={e => setIdent(e.target.value)} placeholder="Username หรืออีเมลของผู้ช่วย" autoCapitalize="none" autoCorrect="off"
           className="flex-1 min-w-0 px-4 py-3 bg-background rounded-xl font-bold focus:outline-none focus:ring-2 focus:ring-primary/25" />
@@ -67,6 +64,6 @@ export function HelpersManager() {
           </div>
         ))}
       </div>
-    </section>
+    </SettingsCard>
   );
 }

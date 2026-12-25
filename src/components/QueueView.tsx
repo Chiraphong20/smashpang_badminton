@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Ico } from './Ico';
+import { ShuttleIcon } from './ShuttleIcon';
+import { ClipboardPen, ListStart } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Court, RANK_COLORS, CourtQueueSlot, Member, Rank } from '../types';
 import { format } from 'date-fns';
@@ -62,7 +65,7 @@ export function QueueView() {
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center space-y-4">
           <div className="w-20 h-20 rounded-3xl bg-primary/10 flex items-center justify-center mx-auto animate-pulse">
-            <span className="text-4xl">🏸</span>
+            <span className="text-4xl text-primary"><Ico i={ShuttleIcon} /></span>
           </div>
           <p className="font-bold text-on-surface/40">กำลังโหลด...</p>
         </div>
@@ -111,7 +114,7 @@ export function QueueView() {
       <div className="bg-primary text-white sticky top-0 z-10 shadow-xl shadow-primary/20">
         <div className="max-w-2xl mx-auto px-5 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="text-3xl">🏸</span>
+            <span className="text-3xl"><Ico i={ShuttleIcon} /></span>
             <div>
               <h1 className="font-headline font-black text-xl leading-none">{state.groupName || 'คิวแบดมินตัน'}</h1>
               <p className="text-xs text-white/50 mt-0.5">คิวสด · Live Queue Board</p>
@@ -125,7 +128,7 @@ export function QueueView() {
       </div>
 
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-8">
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 ค้นหาชื่อของฉัน เพื่อดูว่าจะได้ลงสนามไหน"
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="ค้นหาชื่อของฉัน เพื่อดูว่าจะได้ลงสนามไหน"
           className="w-full px-5 py-3.5 bg-white rounded-2xl border border-on-surface/10 font-bold text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
 
         {/* ทุกสนาม */}
@@ -140,8 +143,7 @@ export function QueueView() {
 
           {allCourts.length === 0 ? (
             <div className="bg-white rounded-3xl p-8 text-center border border-on-surface/5">
-              <p className="text-3xl mb-2">😴</p>
-              <p className="font-bold text-on-surface/30">ยังไม่มีสนามในระบบ</p>
+                <p className="font-bold text-on-surface/30">ยังไม่มีสนามในระบบ</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -158,9 +160,9 @@ export function QueueView() {
                     <div className="flex items-center justify-between mb-4">
                       <span className="font-bold text-on-surface/60">{court.name}</span>
                       {isActive
-                        ? <span className="text-xs bg-green-100 text-green-700 px-3 py-1 rounded-full font-bold">🏸 กำลังตี{court.startTime ? ` · ${format(court.startTime, 'HH:mm')}` : ''}</span>
+                        ? <span className="text-xs bg-green-100 text-green-700 px-3 py-1 rounded-full font-bold">กำลังตี{court.startTime ? ` · ${format(court.startTime, 'HH:mm')}` : ''}</span>
                         : arranging
-                          ? <span className="text-xs bg-amber-100 text-amber-700 px-3 py-1 rounded-full font-bold">⏳ กำลังจัดทีม</span>
+                          ? <span className="text-xs bg-amber-100 text-amber-700 px-3 py-1 rounded-full font-bold">กำลังจัดทีม</span>
                           : <span className="text-xs bg-slate-100 text-slate-500 px-3 py-1 rounded-full font-bold">ว่าง</span>}
                     </div>
 
@@ -177,7 +179,7 @@ export function QueueView() {
                     {nextSlots.length > 0 && (
                       <div className="mt-4 -mx-5 -mb-5 rounded-b-3xl bg-primary/[0.04] border-t border-primary/10 px-5 pt-3 pb-4 space-y-2.5">
                         <div className="flex items-center gap-2">
-                          <span className="w-7 h-7 bg-primary/10 rounded-lg flex items-center justify-center text-sm">⏭</span>
+                          <span className="w-7 h-7 bg-primary/10 rounded-lg flex items-center justify-center text-sm text-primary"><Ico i={ListStart} /></span>
                           <p className="text-sm font-black text-on-surface">คิวตีต่อไป</p>
                           <span className="bg-primary/10 text-primary text-xs px-2 py-0.5 rounded-full font-bold">{nextSlots.length}</span>
                         </div>
@@ -247,14 +249,14 @@ export function QueueView() {
               href={groupUrl(gid, '&signup')}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-black hover:bg-emerald-100 transition-colors"
             >
-              📝 ลงชื่อเล่นก๊วนนี้ล่วงหน้า →
+              <Ico i={ClipboardPen} /> ลงชื่อเล่นก๊วนนี้ล่วงหน้า →
             </a>
           )}
           <a
             href={window.location.pathname}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-on-surface/10 shadow-sm text-xs font-bold text-on-surface/70 hover:text-primary hover:border-primary/30 transition-colors"
           >
-            <span>🏸 จัดคิวโดย <strong className="font-black text-primary">SmashPang</strong></span>
+            <span><Ico i={ShuttleIcon} /> จัดคิวโดย <strong className="font-black text-primary">SmashPang</strong></span>
             <span className="text-on-surface/30">·</span>
             <span className="font-black text-primary">เปิดก๊วนของคุณฟรี</span>
           </a>

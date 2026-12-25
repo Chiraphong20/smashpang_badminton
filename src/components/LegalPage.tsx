@@ -1,4 +1,6 @@
 import React from 'react';
+import { Ico } from './Ico';
+import { Trash2 } from 'lucide-react';
 import { CONTACT, hasContact } from '../lib/contact';
 
 export type LegalKind = 'privacy' | 'terms' | 'data-deletion';
@@ -53,7 +55,7 @@ const PAGES: Record<LegalKind, { title: string; body: React.ReactNode }> = {
       <>
         <p>คุณขอลบข้อมูลของคุณออกจาก SmashPang ได้ดังนี้</p>
         <ol>
-          <li>เข้าสู่ระบบที่ <a href="?account">smashpang.duckdns.org/?account</a> แล้วกดปุ่มถังขยะ 🗑 ข้างก๊วนของคุณ เพื่อลบก๊วนและข้อมูลทั้งหมดในก๊วนถาวร</li>
+          <li>เข้าสู่ระบบที่ <a href="?account">smashpang.duckdns.org/?account</a> แล้วกดปุ่มถังขยะ <Ico i={Trash2} /> ข้างก๊วนของคุณ เพื่อลบก๊วนและข้อมูลทั้งหมดในก๊วนถาวร</li>
           <li>หากต้องการลบบัญชีทั้งหมด (รวมถึงบัญชีที่เชื่อมกับ LINE / Facebook) ให้ติดต่อเราพร้อมแจ้ง Username ที่ใช้ ผ่านช่องทางด้านล่าง เราจะลบภายใน 30 วัน</li>
         </ol>
         <Contact />

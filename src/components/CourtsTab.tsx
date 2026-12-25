@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Ico } from './Ico';
 import { createPortal } from 'react-dom';
-import { Bolt, X, Plus, Trash2, ShoppingCart, Search, Check, RotateCcw, Lock, ChevronDown, ChevronRight, RefreshCw, Wand2, ArrowDownWideNarrow, BarChart3, SlidersHorizontal, Eye, Copy } from 'lucide-react';
+import { Bolt, X, Plus, Trash2, ShoppingCart, Search, Check, RotateCcw, Lock, ChevronDown, ChevronRight, RefreshCw, Wand2, ArrowDownWideNarrow, BarChart3, SlidersHorizontal, Eye, Copy, Equal, ListStart, Play, Trophy } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { getGroupId, groupUrl } from '../lib/api';
@@ -478,7 +479,7 @@ function AutoMatchModal({ members, profiles = {}, opts, onChange, onRun, onClose
                     <div key={m.id} className="flex items-center gap-2 bg-white rounded-xl px-2.5 py-1.5">
                       <PlayerBadge rank={m.rank} name={m.name} profile={profiles[m.id]} className="w-8 h-8 rounded-lg text-[11px]" />
                       <span className="flex-1 min-w-0 font-bold text-sm truncate">{m.name}</span>
-                      <span className="text-xs font-black text-on-surface/50 shrink-0">🏸 {m.gamesPlayed} เกม</span>
+                      <span className="text-xs font-black text-on-surface/50 shrink-0"><Ico i={ShuttleIcon} /> {m.gamesPlayed} เกม</span>
                     </div>
                   ))}
                 </div>
@@ -602,31 +603,31 @@ export function SlotCard({ slotIndex, courtId, playerId, team, members, onSelect
         {!locked && player && (
           <button
             onClick={e => { e.stopPropagation(); onSelect(null); }}
-            title="นำออกจากสล็อต"
-            className="absolute -top-2 -right-2 w-6 h-6 bg-red-100 text-red-500 border border-red-300 rounded-full flex items-center justify-center z-20 shadow-sm transition-transform hover:scale-110 active:scale-95"
+            title="นำออกจากสล็อต" aria-label={`เอา ${player.name} ออก`}
+            className="after:absolute after:-inset-2.5 after:content-[''] absolute -top-2 -right-2 w-6 h-6 bg-red-100 text-red-500 border border-red-300 rounded-full flex items-center justify-center z-20 shadow-sm transition-transform hover:scale-110 active:scale-95"
           >
             <X size={13} strokeWidth={3} />
           </button>
         )}
         {player ? (
-          <div className="w-full p-2.5 sm:p-3 flex items-center gap-2.5 sm:gap-3">
+          <div className="w-full p-2.5 pr-3 sm:p-3 flex items-center gap-2 sm:gap-3">
             {profiles[player.id]?.avatar
-              ? <img src={profiles[player.id].avatar} alt={player.name} draggable={false} className={cn('w-10 h-10 sm:w-12 sm:h-12 rounded-full object-cover shrink-0 ring-[3px]', isA ? 'ring-blue-500' : 'ring-orange-500')} />
-              : <div className={cn('w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center font-black text-sm sm:text-base text-white shrink-0', isA ? 'bg-blue-500' : 'bg-orange-500')}>
+              ? <img src={profiles[player.id].avatar} alt={player.name} draggable={false} className={cn('w-9 h-9 sm:w-12 sm:h-12 xl:w-10 xl:h-10 rounded-full object-cover shrink-0 ring-[3px]', isA ? 'ring-blue-500' : 'ring-orange-500')} />
+              : <div className={cn('w-9 h-9 sm:w-12 sm:h-12 xl:w-10 xl:h-10 rounded-full flex items-center justify-center font-black text-sm sm:text-base text-white shrink-0', isA ? 'bg-blue-500' : 'bg-orange-500')}>
                 {initials(player.name)}
               </div>}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <p className="font-headline font-black text-sm sm:text-base truncate max-w-full">{player.name}</p>
+                <p title={player.name} className="font-headline font-black text-sm sm:text-base leading-snug line-clamp-2 break-words max-w-full">{player.name}</p>
                 <span className={cn('px-2.5 py-0.5 rounded-full text-xs font-black border', rankPill(player.rank))}>{player.rank}</span>
               </div>
               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                <span className={cn('inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black', isA ? 'bg-blue-100 text-blue-700' : 'bg-orange-100 text-orange-600')}>ทีม {team}</span>
-                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black bg-slate-100 text-slate-600" title="จำนวนเกมที่ตีวันนี้">🏸 {player.gamesPlayed} เกม</span>
+                <span className={cn('hidden 2xl:inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black', isA ? 'bg-blue-100 text-blue-700' : 'bg-orange-100 text-orange-600')}>ทีม {team}</span>
+                <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-black whitespace-nowrap bg-slate-100 text-slate-600" title="จำนวนเกมที่ตีวันนี้"><Ico i={ShuttleIcon} /> {player.gamesPlayed} เกม</span>
               </div>
             </div>
             {!locked && (
-              <span className={cn('hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl border-2 text-sm font-black shrink-0 bg-white', isA ? 'border-blue-300 text-blue-700' : 'border-blue-300 text-blue-700')}>
+              <span className={cn('hidden sm:flex xl:hidden 2xl:flex items-center gap-1.5 px-3 py-2 rounded-xl border-2 text-sm font-black shrink-0 bg-white', isA ? 'border-blue-300 text-blue-700' : 'border-blue-300 text-blue-700')}>
                 <RefreshCw size={15} /> เปลี่ยน
               </span>
             )}
@@ -855,7 +856,7 @@ function GameRow({ game, onEditGame, onUndoGame, shuttlePrice }: {
               won ? 'border-emerald-400 bg-emerald-50 shadow-sm shadow-emerald-200/70' : tone === 'A' ? 'border-blue-100 bg-blue-50/60' : 'border-orange-100 bg-orange-50/60',
               lost && 'opacity-55')}>
               <p className={cn('text-[11px] font-black mb-1 flex items-center gap-1', won ? 'text-emerald-700' : tone === 'A' ? 'text-blue-600' : 'text-orange-600')}>
-                {won ? '🏆' : ''} {label}{won ? ' · ชนะ' : ''}
+                {won && <Ico i={Trophy} />} {label}{won ? ' · ชนะ' : ''}
               </p>
               <div className="flex flex-wrap gap-1">
                 {list.map(p => (
@@ -879,7 +880,7 @@ function GameRow({ game, onEditGame, onUndoGame, shuttlePrice }: {
 
       {/* Shuttle edit */}
       <div className="flex items-center gap-2 shrink-0">
-        <span className="text-on-surface/40 text-xs font-black">🏸</span>
+        <span className="text-on-surface/40 text-xs font-black"><Ico i={ShuttleIcon} /></span>
         <button
           onClick={() => onEditGame(game.id, game.shuttlesUsed - 1)}
           disabled={game.shuttlesUsed <= 1}
@@ -1206,19 +1207,19 @@ export function CourtsTab({
               <div className="grid grid-cols-2 gap-3">
                 <button onClick={() => done({ scoreA: 1, scoreB: 0 })}
                   className="rounded-2xl bg-blue-50 border-2 border-blue-200 hover:border-blue-500 hover:bg-blue-100 active:scale-[0.98] transition-all p-4 text-center space-y-1">
-                  <p className="text-xs font-black text-blue-600">ทีม A ชนะ 🏆</p>
+                  <p className="text-xs font-black text-blue-600">ทีม A ชนะ <Ico i={Trophy} /></p>
                   <p className="font-bold text-sm truncate">{nm(0)}</p>
                   <p className="font-bold text-sm truncate">{nm(1)}</p>
                 </button>
                 <button onClick={() => done({ scoreA: 0, scoreB: 1 })}
                   className="rounded-2xl bg-orange-50 border-2 border-orange-200 hover:border-orange-500 hover:bg-orange-100 active:scale-[0.98] transition-all p-4 text-center space-y-1">
-                  <p className="text-xs font-black text-orange-600">ทีม B ชนะ 🏆</p>
+                  <p className="text-xs font-black text-orange-600">ทีม B ชนะ <Ico i={Trophy} /></p>
                   <p className="font-bold text-sm truncate">{nm(2)}</p>
                   <p className="font-bold text-sm truncate">{nm(3)}</p>
                 </button>
               </div>
               <button onClick={() => done({ scoreA: 0, scoreB: 0 })}
-                className="w-full py-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 hover:border-slate-400 font-black text-sm text-slate-700 active:scale-[0.99] transition-all">🤝 เสมอ</button>
+                className="w-full py-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 hover:border-slate-400 font-black text-sm text-slate-700 active:scale-[0.99] transition-all"><Ico i={Equal} /> เสมอ</button>
               <button onClick={() => done()} className="w-full py-2.5 rounded-xl text-xs font-bold text-on-surface/45 hover:bg-background">ข้าม (ไม่บันทึกผล) และจบเกม</button>
             </div>
           </div>
@@ -1254,7 +1255,7 @@ export function CourtsTab({
                 <button onClick={() => setStartPromptId(null)}
                   className="flex-1 py-3.5 rounded-xl bg-background font-black text-sm text-on-surface/60 hover:bg-on-surface/10 transition">ยังก่อน <span className="text-[10px] opacity-60">(Esc)</span></button>
                 <button onClick={startFromPrompt} autoFocus
-                  className="flex-[2] py-3.5 rounded-xl bg-emerald-600 text-white font-black text-sm hover:bg-emerald-500 transition shadow-lg">▶ เริ่มเกม <span className="text-[10px] opacity-70">(Enter)</span></button>
+                  className="flex-[2] py-3.5 rounded-xl bg-emerald-600 text-white font-black text-sm hover:bg-emerald-500 transition shadow-lg"><Ico i={Play} /> เริ่มเกม <span className="text-[10px] opacity-70">(Enter)</span></button>
               </div>
             </div>
           </div>
@@ -1300,7 +1301,7 @@ export function CourtsTab({
                     </div>
                     <button onClick={() => { close(); onUseQueueSlot(queueAsk.courtId, slot, courtId); }}
                       className="w-full py-2 rounded-xl bg-emerald-600 text-white text-sm font-black hover:bg-emerald-500 active:scale-95 transition">
-                      ▶ ใช้คิวนี้ลง{court?.name} เลย{idx > 0 || courtId !== queueAsk.courtId ? ' (ลัดคิว)' : ''}
+                      <Ico i={Play} /> ใช้คิวนี้ลง{court?.name} เลย{idx > 0 || courtId !== queueAsk.courtId ? ' (ลัดคิว)' : ''}
                     </button>
                   </div>
                 ))}
@@ -1592,7 +1593,7 @@ export function CourtsTab({
                   {copiedQueueLink ? <><Check size={14} /> คัดลอกลิงก์คิวแล้ว</> : <><Copy size={14} /> คัดลอกลิงก์คิวสด</>}
                 </button>
                 <button onClick={() => setShowGuide(true)} aria-label="ดูวิดีโอสอนใช้"
-                  className="px-3 py-2 rounded-xl bg-amber-100 text-amber-800 text-xs font-black hover:bg-amber-200 flex items-center gap-1.5">▶ ดูวิธีใช้</button>
+                  className="px-3 py-2 rounded-xl bg-amber-100 text-amber-800 text-xs font-black hover:bg-amber-200 flex items-center gap-1.5"><Ico i={Play} /> ดูวิธีใช้</button>
                 <div className="flex rounded-xl bg-slate-100 p-0.5 text-xs font-black" role="group" aria-label="โหมดการแสดงผล">
                   <button onClick={() => setSimple(true)} aria-pressed={simple} className={cn('px-3 py-1.5 rounded-[10px]', simple ? 'bg-white shadow text-primary' : 'text-on-surface/50')}>ง่าย</button>
                   <button onClick={() => setSimple(false)} aria-pressed={!simple} className={cn('px-3 py-1.5 rounded-[10px]', !simple ? 'bg-white shadow text-primary' : 'text-on-surface/50')}>เต็ม</button>
@@ -1679,7 +1680,7 @@ export function CourtsTab({
                       {allQueueSlots.length > 0 && (
                         <button onClick={pullFromQueue}
                           className="basis-full lg:basis-auto flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-black text-sm border-2 border-emerald-500 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 active:scale-95 transition whitespace-nowrap">
-                          ⏭ เอาคิวลง{selected.name} ({allQueueSlots.length} คิว)
+                          <Ico i={ListStart} /> เอาคิวลง{selected.name} ({allQueueSlots.length} คิว)
                         </button>
                       )}
                       {!simple && <button onClick={swapTeams} title="สุ่มจัดคู่ใหม่ — กดซ้ำได้จนกว่าจะถูกใจ"
@@ -1711,7 +1712,7 @@ export function CourtsTab({
                             ? 'bg-emerald-600 text-white hover:bg-emerald-500 ring-4 ring-emerald-200 basis-full lg:basis-auto text-base py-4 animate-pulse'
                             : 'bg-slate-300/70 text-white cursor-not-allowed shadow-none'
                         )}>
-                        <span className="text-base leading-none">▶</span> {filledCount === 4 ? 'เริ่มเกม · 4/4 คน' : 'เลือกผู้เล่นให้ครบ 4 คน'}
+                        <Ico i={Play} /> {filledCount === 4 ? 'เริ่มเกม · 4/4 คน' : 'เลือกผู้เล่นให้ครบ 4 คน'}
                       </button>
                     </>
                   )}
@@ -1720,7 +1721,7 @@ export function CourtsTab({
               {!isActive && (
                 <div className="pt-1 text-center">
                   <button onClick={() => { if (confirm(`ยืนยันการลบ "${selected.name}" ทั้งคอร์ท?`)) onDeleteCourt(selected.id); }}
-                    className="text-[11px] font-bold text-on-surface/30 hover:text-red-500 underline-offset-2 hover:underline">ลบคอร์ทนี้</button>
+                    className="px-4 py-2.5 text-xs font-bold text-on-surface/50 hover:text-red-500 underline-offset-2 hover:underline">ลบคอร์ทนี้</button>
                 </div>
               )}
             </div>
@@ -1750,7 +1751,7 @@ export function CourtsTab({
                   <div className="flex items-center justify-between px-6 py-4 border-b border-on-surface/5">
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 bg-primary/10 rounded-xl flex items-center justify-center">
-                        <span className="text-lg">⏭</span>
+                        <ListStart size={18} className="text-primary" />
                       </div>
                       <div>
                         <h3 className="font-bold text-base text-on-surface">คิวตีต่อไป</h3>
@@ -1834,7 +1835,7 @@ export function CourtsTab({
                                         onUseQueueSlot(c.id, slot, selected.id);
                                       }}
                                       className="w-full text-left px-3 py-2 rounded-lg text-sm font-bold hover:bg-emerald-50 text-on-surface">
-                                      ▶ ลง{c.name}
+                                      <Ico i={Play} /> ลง{c.name}
                                     </button>
                                   ))}
                                 </div>

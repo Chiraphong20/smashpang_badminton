@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Ico } from './Ico';
+import { ShuttleIcon } from './ShuttleIcon';
+import { MonitorPlay } from 'lucide-react';
 import { getGroupId, groupUrl } from '../lib/api';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
@@ -71,7 +74,7 @@ export function SignupPage() {
   };
 
   if (missing) return <div className="min-h-screen bg-background flex items-center justify-center p-6"><p className="font-bold text-on-surface/50">ไม่พบก๊วนนี้</p></div>;
-  if (!data) return <div className="min-h-screen bg-background flex items-center justify-center"><div className="text-4xl animate-pulse">🏸</div></div>;
+  if (!data) return <div className="min-h-screen bg-background flex items-center justify-center"><div className="text-4xl animate-pulse text-primary"><Ico i={ShuttleIcon} /></div></div>;
 
   const confirmed = data.entries.filter(e => e.status === 'confirmed');
   const waitlist = data.entries.filter(e => e.status === 'waitlist');
@@ -82,7 +85,7 @@ export function SignupPage() {
     <div className="min-h-screen bg-background p-4 sm:p-8">
       <div className="max-w-md mx-auto space-y-4">
         <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-on-surface/5 text-center space-y-2">
-          <div className="text-4xl">🏸</div>
+          <div className="text-4xl text-primary"><Ico i={ShuttleIcon} /></div>
           <h1 className="font-headline font-black text-2xl">{data.groupName}</h1>
           {data.title && <p className="font-bold text-primary">{data.title}</p>}
           {data.note && <p className="text-sm font-semibold text-on-surface/55 whitespace-pre-line">{data.note}</p>}
@@ -94,7 +97,7 @@ export function SignupPage() {
 
         {me ? (
           <div className={`rounded-[2rem] p-5 text-center space-y-2 border-2 ${me.status === 'confirmed' ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
-            <p className="font-headline font-black text-lg">{me.status === 'confirmed' ? `✅ ลงชื่อสำเร็จ — ${me.name}` : `⏳ ${me.name} อยู่คิวสำรองลำดับที่ ${me.position - data.capacity}`}</p>
+            <p className="font-headline font-black text-lg">{me.status === 'confirmed' ? `ลงชื่อสำเร็จ — ${me.name}` : `${me.name} อยู่คิวสำรองลำดับที่ ${me.position - data.capacity}`}</p>
             <p className="text-xs font-semibold text-on-surface/55">{me.status === 'confirmed' ? 'เจอกันที่สนามนะ ถ้ามาไม่ได้กดยกเลิกเพื่อให้คนอื่นได้ที่' : 'ถ้ามีคนยกเลิก ระบบจะเลื่อนคุณขึ้นอัตโนมัติ เปิดหน้านี้ดูสถานะได้ตลอด'}</p>
             <button onClick={cancel} className="text-sm font-black text-red-500 underline">ยกเลิกการลงชื่อ</button>
           </div>
@@ -131,13 +134,13 @@ export function SignupPage() {
             href={groupUrl(gid, '&queue')}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary text-xs font-black hover:bg-primary/15 transition-colors"
           >
-            📺 ดูคิวสดหน้าคอร์ทของก๊วนนี้ →
+            <Ico i={MonitorPlay} /> ดูคิวสดหน้าคอร์ทของก๊วนนี้ →
           </a>
           <a
             href={window.location.pathname}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-on-surface/10 shadow-sm text-xs font-bold text-on-surface/70 hover:text-primary hover:border-primary/30 transition-colors"
           >
-            <span>🏸 จัดระบบก๊วนโดย <strong className="font-black text-primary">SmashPang</strong></span>
+            <span><Ico i={ShuttleIcon} /> จัดระบบก๊วนโดย <strong className="font-black text-primary">SmashPang</strong></span>
             <span className="text-on-surface/30">·</span>
             <span className="font-black text-primary">เปิดก๊วนของคุณฟรี</span>
           </a>

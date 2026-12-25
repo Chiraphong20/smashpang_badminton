@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ArrowRight, Check, Pencil } from 'lucide-react';
+import { Ico } from './Ico';
+import { ArrowRight, Check, Pencil, Lock } from 'lucide-react';
 import { SessionMode, ModeConfig, MODE_LABELS, MODE_THEME } from '../types';
 import { cn } from '../lib/utils';
 import { DAY_NAMES, ListingSlot } from '../lib/api';
@@ -135,7 +136,7 @@ export function QuotaBlock({ message, onDismiss, onLogout }: { message: string; 
   return (
     <div className="fixed inset-0 z-[450] bg-primary/80 backdrop-blur-sm flex items-center justify-center p-6">
       <div className="bg-white rounded-[2rem] w-full max-w-md p-7 text-center space-y-4 shadow-2xl">
-        <div className="text-5xl">🔒</div>
+        <div className="text-5xl text-primary"><Ico i={Lock} /></div>
         <h2 className="font-headline font-black text-2xl text-primary">ครบโควตาเดือนนี้แล้ว</h2>
         <p className="text-sm text-on-surface/60 font-semibold">{message}</p>
         <p className="text-xs text-on-surface/40">อัปเกรดแพ็กเกจเพื่อจัดก๊วนเพิ่ม หรือรอเริ่มเดือนใหม่ ดูข้อมูลย้อนหลังและสถิติได้ตามปกติ</p>
@@ -178,7 +179,7 @@ export function ModePicker({ initialConfig, onPick, allowedModes }: { initialCon
                       {on && <Check size={14} className="text-white" strokeWidth={4} />}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-headline font-black text-lg leading-tight" style={{ color: t.color }}>{MODE_LABELS[m]}{locked && <span className="ml-1.5 text-xs">🔒</span>}</span>
+                      <span className="block font-headline font-black text-lg leading-tight" style={{ color: t.color }}>{MODE_LABELS[m]}{locked && <span className="ml-1.5 text-xs"><Ico i={Lock} /></span>}</span>
                       <span className="block text-[11px] leading-snug text-on-surface/60">{locked ? 'อัปเกรดแพ็กเกจเพื่อใช้โหมดนี้' : MODE_SHORT[m]}</span>
                     </span>
                     <img src={`/modes/${m}-mascot.webp`} alt="" className="w-14 h-14 object-contain shrink-0 hidden sm:block" draggable={false} />

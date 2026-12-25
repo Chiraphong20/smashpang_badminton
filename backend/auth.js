@@ -26,8 +26,9 @@ export function verifyPin(pin, stored) {
 const sign = (payload) => crypto.createHmac('sha256', secret).update(payload).digest('base64url');
 
 // role: 'owner' (เจ้าของ/แอดมินระบบ) หรือ 'helper' (ผู้ช่วย — ตั้งค่าหลักไม่ได้) · token เก่าที่ไม่มี role ถือเป็น owner
-export function issueToken(groupId, role = 'owner') {
-  const payload = Buffer.from(JSON.stringify({ g: groupId, r: role, exp: Date.now() + TOKEN_TTL_MS })).toString('base64url');
+// byAdmin: แอดมินระบบเข้าไปดูก๊วนของคนอื่น — ไม่นับเป็นการใช้งานของก๊วน
+export function issueToken(groupId, role = 'owner', byAdmin = false) {
+  const payload = Buffer.from(JSON.stringify({ g: groupId, r: role, ...(byAdmin ? { a: 1 } : {}), exp: Date.now() + TOKEN_TTL_MS })).toString('base64url');
   return `${payload}.${sign(payload)}`;
 }
 
@@ -54,6 +55,7 @@ export function requireGroupAuth(req, res, next) {
     return res.status(401).json({ error: 'unauthorized' });
   }
   req.groupRole = data.r === 'helper' ? 'helper' : 'owner';
+  req.byAdmin = data.a === 1;
   next();
 }
 

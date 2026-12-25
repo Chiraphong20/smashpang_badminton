@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Copy, Check, X } from 'lucide-react';
 import { apiFetch, apiJson, getGroupId, groupUrl } from '../lib/api';
 import { copyText } from '../lib/share';
+import { SettingsCard, SwitchRow, settingsInput } from './SettingsUI';
 import { ShareLink } from './ShareLink';
 
 interface Entry { id: string; name: string; contact: string; status: 'confirmed' | 'waitlist'; position: number }
@@ -41,7 +42,7 @@ export function SignupManager({ maxPlayers, onImport }: { maxPlayers?: number | 
   const confirmed = d?.entries.filter(e => e.status === 'confirmed') ?? [];
   const waitlist = d?.entries.filter(e => e.status === 'waitlist') ?? [];
   const queueLink = `${window.location.origin}${groupUrl(gid, '&queue')}`;
-  const field = 'w-full px-4 py-3 bg-background rounded-xl font-bold focus:outline-none focus:ring-2 focus:ring-primary/25';
+  const field = settingsInput;
   const set = (p: Partial<typeof cfg>) => { setCfg(c => ({ ...c, ...p })); setDirty(true); };
 
   const copyLineAnnouncement = async () => {
@@ -60,22 +61,15 @@ export function SignupManager({ maxPlayers, onImport }: { maxPlayers?: number | 
   };
 
   return (
-    <section className="bg-white rounded-[2rem] p-4 sm:p-6 shadow-sm border border-on-surface/5 space-y-4">
-      <div>
-        <h3 className="font-headline font-black text-lg flex items-center gap-2">📝 ลงชื่อล่วงหน้า</h3>
-        <p className="text-xs font-semibold text-on-surface/50">ส่งลิงก์ให้ผู้เล่นลงชื่อเอง ครบจำนวนที่นั่งแล้วคนถัดไปเข้าคิวสำรองอัตโนมัติ และเลื่อนขึ้นเมื่อมีคนยกเลิก</p>
-      </div>
-
-      <label className="flex items-center gap-3 cursor-pointer">
-        <input type="checkbox" checked={cfg.open} onChange={e => { const n = { ...cfg, open: e.target.checked }; setCfg(n); save(n); }} className="w-5 h-5 accent-primary" />
-        <span className="font-black text-sm">{cfg.open ? 'เปิดรับลงชื่ออยู่' : 'ปิดรับลงชื่อ'}</span>
-      </label>
+    <SettingsCard title="ลงชื่อล่วงหน้า" desc="ส่งลิงก์ให้ผู้เล่นลงชื่อเอง ครบจำนวนที่นั่งแล้วคนถัดไปเข้าคิวสำรองอัตโนมัติ และเลื่อนขึ้นเมื่อมีคนยกเลิก">
+      <SwitchRow title="เปิดรับลงชื่อ" desc={cfg.open ? 'ผู้เล่นที่มีลิงก์ลงชื่อได้ตอนนี้' : 'ปิดอยู่ ผู้เล่นยังลงชื่อไม่ได้'} checked={cfg.open}
+        onChange={v => { const n = { ...cfg, open: v }; setCfg(n); save(n); }} />
 
       <div className="grid sm:grid-cols-3 gap-3">
         <label className="space-y-1"><span className="text-xs font-bold text-on-surface/50">จำนวนที่นั่ง{maxPlayers ? ` (สูงสุด ${maxPlayers})` : ''}</span>
           <input type="number" min={1} max={maxPlayers || 200} value={cfg.capacity} onChange={e => set({ capacity: Number(e.target.value) })} className={field} /></label>
-        <label className="space-y-1 sm:col-span-2"><span className="text-xs font-bold text-on-surface/50">หัวข้อ เช่น ก๊วนวันอังคาร 19:00 สนาม ABC</span>
-          <input value={cfg.title} maxLength={120} onChange={e => set({ title: e.target.value })} className={field} /></label>
+        <label className="space-y-1 sm:col-span-2"><span className="text-xs font-bold text-on-surface/50">หัวข้อ</span>
+          <input value={cfg.title} maxLength={120} placeholder="เช่น ก๊วนวันอังคาร 19:00 สนาม ABC" onChange={e => set({ title: e.target.value })} className={field} /></label>
       </div>
       <label className="space-y-1 block"><span className="text-xs font-bold text-on-surface/50">ข้อความถึงผู้เล่น (ไม่บังคับ)</span>
         <textarea value={cfg.note} maxLength={300} rows={2} onChange={e => set({ note: e.target.value })} className={field} /></label>
@@ -111,6 +105,6 @@ export function SignupManager({ maxPlayers, onImport }: { maxPlayers?: number | 
           </div>
         ))}
       </div>
-    </section>
+    </SettingsCard>
   );
 }

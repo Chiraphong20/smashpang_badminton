@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Clapperboard, Copy, Download, ImagePlus, Loader2, Wand2 } from 'lucide-react';
+import { Clapperboard, Copy, Download, ImagePlus, Loader2, Wand2, Check } from 'lucide-react';
 import { appHostLabel, copyText, downloadElementPng, renderElementDataUrl } from '../lib/share';
 import { cn } from '../lib/utils';
 import { promoDuration, renderPromoVideo, videoRecordingSupported, VIDEO_H, VIDEO_W, type PromoScene } from '../lib/promoVideo';
@@ -13,7 +13,6 @@ type Theme = 'blue' | 'amber' | 'emerald' | 'rose' | 'violet';
 type Idea = {
   id: string;
   tag: string;
-  emoji: string;
   theme: Theme;
   headline: string;
   sub: string;
@@ -42,7 +41,7 @@ const HOST = 'smashpang.duckdns.org';
 
 const IDEAS: Idea[] = [
   {
-    id: 'pain-queue', tag: 'ปัญหาที่เจอ', emoji: '😵', theme: 'rose', mascot: 'peek',
+    id: 'pain-queue', tag: 'ปัญหาที่เจอ', theme: 'rose', mascot: 'peek',
     headline: 'ก๊วนแบดคิวมั่ว\nใครตีไปกี่เกมก็จำไม่ได้?',
     sub: 'ให้ SmashPang จัดคิว จับคู่ และนับเกมให้อัตโนมัติ',
     bullets: ['จัดคนลงคอร์ทใน 1 คลิก', 'คิวที่ 2-3 จัดไว้ล่วงหน้าได้', 'ทุกคนได้ตีเท่าๆ กัน'],
@@ -51,7 +50,7 @@ const IDEAS: Idea[] = [
     video: ['0-3 วิ: ข้อความใหญ่ "ก๊วนแบดคิวมั่ว?" + ภาพคนยืนรอหน้าสนาม', '3-10 วิ: อัดหน้าจอหน้า "จัดคอร์ท" กดจัดอัตโนมัติ → เริ่มเกม', '10-15 วิ: โชว์คิวถัดไป + เกมที่ผ่านมา', '15-18 วิ: โลโก้ + "เปิดก๊วนฟรี ' + HOST + '"'],
   },
   {
-    id: 'pain-money', tag: 'ปัญหาที่เจอ', emoji: '💸', theme: 'amber', mascot: 'racket',
+    id: 'pain-money', tag: 'ปัญหาที่เจอ', theme: 'amber', mascot: 'racket',
     headline: 'จบก๊วนแล้วต้องนั่งคิดเงิน\nทีละคนให้ปวดหัว?',
     sub: 'คิดค่าสนาม+ค่าลูกให้เองตามเกมที่ตีจริง',
     bullets: ['ค่าสนามคิดต่อคนหรือหารเท่า', 'ค่าลูกตามเกมที่เล่นจริง', 'สร้างบิลส่งเข้าไลน์ได้เลย'],
@@ -60,7 +59,7 @@ const IDEAS: Idea[] = [
     video: ['0-3 วิ: "คิดเงินก๊วนทีละคน..." ภาพเครื่องคิดเลข/สมุดจด', '3-10 วิ: อัดหน้าจอหน้าหลัก ยอดของแต่ละคนขึ้นเอง', '10-15 วิ: กดสร้างบิล → โปสเตอร์บิลมีมาสคอต + QR', '15-18 วิ: "ส่งเข้าไลน์ก๊วนจบ" + ลิงก์'],
   },
   {
-    id: 'feat-promptpay', tag: 'ฟีเจอร์', emoji: '📱', theme: 'blue', mascot: 'blue',
+    id: 'feat-promptpay', tag: 'ฟีเจอร์', theme: 'blue', mascot: 'blue',
     headline: 'สแกนจ่ายพร้อมเพย์\nเงินเข้าบัญชีผู้จัดตรงๆ',
     sub: 'ผู้เล่นสแกน QR จ่ายเองได้ ไม่ต้องทวงเงิน',
     bullets: ['QR ยอดตรงกับบิลแต่ละคน', 'ติ๊กจ่ายรวมหลายคนได้', 'เห็นใครค้างชำระชัดเจน'],
@@ -69,7 +68,7 @@ const IDEAS: Idea[] = [
     video: ['0-3 วิ: "ทวงเงินในก๊วนเกรงใจจัง"', '3-9 วิ: อัดหน้าจอกดชำระเงิน → QR พร้อมเพย์ขึ้น', '9-14 วิ: สถานะเปลี่ยนเป็น "ชำระแล้ว"', '14-18 วิ: ลิงก์เปิดก๊วนฟรี'],
   },
   {
-    id: 'feat-stats', tag: 'ฟีเจอร์', emoji: '🏆', theme: 'amber', mascot: 'racket',
+    id: 'feat-stats', tag: 'ฟีเจอร์', theme: 'amber', mascot: 'racket',
     headline: 'ใครตีเก่งสุดในก๊วน?\nดูอันดับ Podium ได้เลย',
     sub: 'สถิติแพ้-ชนะ อัตราชนะ จัด Tier S/A/B/C ให้อัตโนมัติ',
     bullets: ['Podium Top 3 ของก๊วน', 'ตาราง Tier แชร์ลงไลน์ได้', 'ดูย้อนหลังรายเดือน'],
@@ -78,7 +77,7 @@ const IDEAS: Idea[] = [
     video: ['0-3 วิ: "ใครเก่งสุดในก๊วน?" + เสียงกลอง', '3-9 วิ: หน้าสถิติ → Podium 3 อันดับขึ้นมา', '9-14 วิ: สลับเป็นตาราง Tier', '14-18 วิ: "แชร์ลงไลน์ก๊วนเลย" + ลิงก์'],
   },
   {
-    id: 'feat-signup', tag: 'ฟีเจอร์', emoji: '📝', theme: 'emerald', mascot: 'peek',
+    id: 'feat-signup', tag: 'ฟีเจอร์', theme: 'emerald', mascot: 'peek',
     headline: 'ให้เพื่อนลงชื่อเองผ่านลิงก์\nไม่ต้องนับในไลน์อีกต่อไป',
     sub: 'แชร์ลิงก์ลงชื่อ แล้วนำรายชื่อเข้าก๊วนได้ทันที',
     bullets: ['เปิด-ปิดรับลงชื่อได้', 'เลือกระดับมือตอนเพิ่มสมาชิก', 'วางรายชื่อจากไลน์ได้ในคลิกเดียว'],
@@ -87,7 +86,7 @@ const IDEAS: Idea[] = [
     video: ['0-3 วิ: ภาพแชตไลน์ที่ยาวเหยียด', '3-9 วิ: ก๊อปรายชื่อ → กด "ลงชื่อจากไลน์" (ปุ่มเขียว)', '9-14 วิ: เลือกระดับมือ → เพิ่มเข้าก๊วน', '14-18 วิ: ลิงก์'],
   },
   {
-    id: 'cta-free', tag: 'ชวนใช้งาน', emoji: '🎁', theme: 'violet', mascot: 'blue',
+    id: 'cta-free', tag: 'ชวนใช้งาน', theme: 'violet', mascot: 'blue',
     headline: 'เปิดก๊วนแบดของคุณ\nฟรี ใช้ได้ทันที',
     sub: 'ไม่ต้องโหลดแอป เปิดบนมือถือได้เลย',
     bullets: ['จัดคิว-คิดเงิน-สถิติ ครบ', 'ติดตั้งเป็นแอปบนหน้าจอได้', 'ผู้ช่วยหลายคนใช้พร้อมกัน'],
@@ -96,7 +95,7 @@ const IDEAS: Idea[] = [
     video: ['0-3 วิ: "เปิดก๊วนแบดใน 1 นาที"', '3-12 วิ: ตั้งชื่อก๊วน → เพิ่มสมาชิก → จัดคอร์ท (อัดหน้าจอเร็ว)', '12-18 วิ: "ฟรี ไม่ต้องโหลดแอป" + ลิงก์'],
   },
   {
-    id: 'tip-organizer', tag: 'เคล็ดลับ', emoji: '💡', theme: 'blue', mascot: 'racket',
+    id: 'tip-organizer', tag: 'เคล็ดลับ', theme: 'blue', mascot: 'racket',
     headline: '3 เคล็ดลับ\nผู้จัดก๊วนมือใหม่',
     sub: 'ทำให้ก๊วนสนุก คนมาซ้ำ และเก็บเงินไม่ปวดหัว',
     bullets: ['ประกาศวัน-เวลา-ราคาให้ชัด', 'จัดคู่ให้ระดับมือใกล้เคียงกัน', 'สรุปยอดและเก็บเงินทันทีหลังจบ'],
@@ -105,7 +104,7 @@ const IDEAS: Idea[] = [
     video: ['0-3 วิ: "3 เคล็ดลับผู้จัดก๊วนมือใหม่"', '3-15 วิ: ข้อความขึ้นทีละข้อ (ข้อละ 4 วิ) พื้นหลังภาพสนาม', '15-18 วิ: "ลอง SmashPang ฟรี" + ลิงก์'],
   },
   {
-    id: 'recap', tag: 'สรุปหลังเล่น', emoji: '🎉', theme: 'emerald', mascot: 'blue',
+    id: 'recap', tag: 'สรุปหลังเล่น', theme: 'emerald', mascot: 'blue',
     headline: 'สรุปก๊วนวันนี้\nสนุกกันสุดๆ!',
     sub: 'ขอบคุณทุกคนที่มาตีด้วยกัน แล้วเจอกันครั้งหน้า',
     bullets: ['กี่เกม กี่คน กี่ลูก', 'ผู้เล่นเด่นของวัน', 'นัดครั้งหน้าลงชื่อผ่านลิงก์'],
@@ -137,14 +136,14 @@ function Poster({ idea, fmt, refEl }: { idea: Idea; fmt: Format; refEl: React.Re
       <div style={{ position: 'absolute', left: -180, bottom: -180, width: 560, height: 560, borderRadius: '50%', background: 'rgba(255,255,255,.28)' }} />
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 16 }}>
         <span style={{ background: t.accent, color: '#fff', fontWeight: 900, fontSize: 30, letterSpacing: 4, padding: '10px 26px', borderRadius: 999 }}>SMASHPANG</span>
-        <span style={{ background: t.chip, fontWeight: 800, fontSize: 30, padding: '10px 26px', borderRadius: 999 }}>{idea.emoji} {idea.tag}</span>
+        <span style={{ background: t.chip, fontWeight: 800, fontSize: 30, padding: '10px 26px', borderRadius: 999 }}>{idea.tag}</span>
       </div>
       <h2 className="font-headline" style={{ position: 'relative', margin: tall ? '70px 0 0' : '48px 0 0', fontWeight: 900, fontSize: tall ? 104 : 92, lineHeight: 1.18, whiteSpace: 'pre-line' }}>{idea.headline}</h2>
       <p style={{ position: 'relative', margin: '28px 0 0', fontWeight: 700, fontSize: 40, lineHeight: 1.4, opacity: 0.8 }}>{idea.sub}</p>
       <div style={{ position: 'relative', margin: tall ? '60px 0 0' : '40px 0 0', display: 'flex', flexDirection: 'column', gap: 18, maxWidth: fmt.w - 168 - 300 }}>
         {idea.bullets.map(b => (
           <div key={b} style={{ background: t.chip, borderRadius: 28, padding: '20px 30px', fontWeight: 800, fontSize: 38, display: 'flex', alignItems: 'center', gap: 16, boxShadow: '0 6px 0 rgba(0,0,0,.06)' }}>
-            <span style={{ color: t.accent, fontSize: 44 }}>✓</span>{b}
+            <Check size={44} strokeWidth={3.5} style={{ color: t.accent, flexShrink: 0 }} />{b}
           </div>
         ))}
       </div>
@@ -215,7 +214,7 @@ export function ContentStudio({
     setVid(null);
     const th = THEMES[idea.theme];
     const scene: PromoScene = {
-      emoji: idea.emoji, tag: idea.tag, headline: idea.headline, sub: idea.sub, bullets: idea.bullets,
+      tag: idea.tag, headline: idea.headline, sub: idea.sub, bullets: idea.bullets,
       mascotSrc: MASCOT[idea.mascot], host: HOST,
       colors: { bg1: VIDEO_BG[idea.theme][0], bg2: VIDEO_BG[idea.theme][1], ink: th.ink, accent: th.accent },
     };
@@ -242,7 +241,7 @@ export function ContentStudio({
         {IDEAS.map(i => (
           <button key={i.id} onClick={() => setIdeaId(i.id)}
             className={cn('px-3 py-2 rounded-xl text-xs font-black text-left', ideaId === i.id ? 'bg-primary text-white' : 'bg-white text-on-surface/70 border border-on-surface/10')}>
-            {i.emoji} <span className="opacity-70">{i.tag}</span> · {i.headline.split('\n')[0]}
+            <span className="opacity-70">{i.tag}</span> · {i.headline.split('\n')[0]}
           </button>
         ))}
       </div>

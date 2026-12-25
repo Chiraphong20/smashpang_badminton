@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, FileText, UserPlus, Trash2 } from 'lucide-react';
+import { Ico } from './Ico';
+import { X, FileText, UserPlus, Trash2, TriangleAlert } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { Rank, RANKS, RANK_COLORS, RANK_LEVEL_LABELS } from '../types';
@@ -221,7 +222,7 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
               </span>
             </div>
           </div>
-          <button onClick={handleClose} className="p-2 rounded-full hover:bg-background"><X size={20} /></button>
+          <button onClick={handleClose} aria-label="ปิด" className="p-2 rounded-full hover:bg-background"><X size={20} /></button>
         </div>
 
         {/* Body */}
@@ -235,7 +236,7 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
                     ? 'bg-[#06C755]/10 text-[#06C755] border-2 border-[#06C755] ring-4 ring-[#06C755]/20'
                     : 'bg-[#06C755] text-white border-2 border-transparent shadow-lg shadow-[#06C755]/20 hover:scale-[1.01]')}>
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 5.58 2 10c0 3.96 3.55 7.28 8.34 7.92.32.07.77.22.88.5.1.25.07.65.03.9l-.14.85c-.04.25-.2.99.87.54 1.07-.45 5.77-3.4 7.88-5.82C21.3 13.3 22 11.74 22 10c0-4.42-4.48-8-10-8z"/></svg>
-                {source === 'line' ? '✓ โหมดลงชื่อจากไลน์ — วางรายชื่อด้านล่าง (กดอีกครั้งเพื่อพิมพ์เอง)' : 'ลงชื่อจากไลน์'}
+                {source === 'line' ? 'โหมดลงชื่อจากไลน์ — วางรายชื่อด้านล่าง (กดอีกครั้งเพื่อพิมพ์เอง)' : 'ลงชื่อจากไลน์'}
               </button>
               {source === 'manual' ? (
                 <div className="bg-primary/5 rounded-2xl p-4 text-xs space-y-1">
@@ -257,7 +258,7 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
                       <p className="text-on-surface/60 font-mono">3. โย S1</p>
                     </div>
                     <div className="text-on-surface/40 italic">
-                      <p>✨ ระบบจะคลีน "ค่ะ", "เวลา", และ "หมายเหตุ" ออกให้อัตโนมัติ</p>
+                      <p>ระบบจะคลีน "ค่ะ", "เวลา", และ "หมายเหตุ" ออกให้อัตโนมัติ</p>
                     </div>
                   </div>
                 ) : (
@@ -297,8 +298,8 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
                 {skippedCount > 0 && <span className="text-xs text-on-surface/60">อยู่ในก๊วนวันนี้แล้ว (ข้าม) {skippedCount}</span>}
                 {isSessionMode && room !== null && <span className={cn('text-xs', overCapacity ? 'text-error font-black' : 'text-on-surface/60')}>เพิ่มได้อีก {Math.max(0, room)} คน (แพ็กเกจรองรับ {capacity!.max})</span>}
               </div>
-              {overCapacity && <p className="text-xs font-black text-error px-1">⚠ เกินจำนวนที่แพ็กเกจรองรับ {importableIdx.length - room!} คน — ลบบางชื่อออก หรืออัปเกรดแพ็กเกจ</p>}
-              {blockedIdx.length > 0 && <p className="text-xs font-black text-error px-1">⚠ มี {blockedIdx.length} ชื่อที่ซ้ำทั้งชื่อและระดับมือ — ต้องเปลี่ยนชื่อ หรือถ้าเป็นคนละระดับให้เลือกระดับมือใหม่ก่อนนำเข้า</p>}
+              {overCapacity && <p className="text-xs font-black text-error px-1"><Ico i={TriangleAlert} /> เกินจำนวนที่แพ็กเกจรองรับ {importableIdx.length - room!} คน — ลบบางชื่อออก หรืออัปเกรดแพ็กเกจ</p>}
+              {blockedIdx.length > 0 && <p className="text-xs font-black text-error px-1"><Ico i={TriangleAlert} /> มี {blockedIdx.length} ชื่อที่ซ้ำทั้งชื่อและระดับมือ — ต้องเปลี่ยนชื่อ หรือถ้าเป็นคนละระดับให้เลือกระดับมือใหม่ก่อนนำเข้า</p>}
               {parsed.map((p, idx) => {
                 const r = resolved[idx];
                 const skipped = isSkipped(idx);
@@ -313,8 +314,8 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
                         className={cn("w-full bg-transparent font-bold text-sm focus:outline-none truncate", r.status === 'member' ? "text-primary" : "text-on-surface")}
                       />
                       {skipped && <p className="text-xs font-semibold text-on-surface/50 leading-none">{todayOf(idx)! > 0 ? `ตีไปแล้ว ${todayOf(idx)} เกม` : 'อยู่ในก๊วนวันนี้แล้ว'} — ข้าม</p>}
-                      {!skipped && r.status === 'member' && <p className="text-xs font-semibold text-primary/60 leading-none">สมาชิกเดิม ✓</p>}
-                      {!skipped && r.status === 'new' && <p className="text-xs font-semibold text-secondary leading-none">คนใหม่ 👤</p>}
+                      {!skipped && r.status === 'member' && <p className="text-xs font-semibold text-primary/60 leading-none">สมาชิกเดิม</p>}
+                      {!skipped && r.status === 'new' && <p className="text-xs font-semibold text-secondary leading-none">คนใหม่</p>}
                       {!skipped && r.status === 'renamed' && <p className="text-xs font-bold text-amber-700 leading-snug">ชื่อซ้ำคนละระดับมือ → นำเข้าเป็น “{r.final}”</p>}
                       {r.status === 'blocked' && <p className="text-xs font-black text-error leading-snug">ชื่อและระดับมือซ้ำกับคนอื่น — แก้ชื่อตรงนี้</p>}
                     </div>
@@ -334,8 +335,8 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
                       ))}
                     </div>
                     <button onClick={() => removeParsed(p.id)}
-                      className="order-2 sm:order-none text-on-surface/20 hover:text-error p-1 shrink-0 transition-colors">
-                      <Trash2 size={14} />
+                      aria-label={`เอา ${p.name} ออก`} className="order-2 sm:order-none text-on-surface/40 hover:text-error p-3 -m-1.5 shrink-0 transition-colors">
+                      <Trash2 size={16} />
                     </button>
                   </div>
                 );
@@ -345,26 +346,26 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
         </div>
 
         {/* Footer */}
-        <div className="p-6 border-t border-on-surface/5 flex items-center gap-3 shrink-0">
+        <div className="p-4 sm:p-6 border-t border-on-surface/5 flex items-center gap-2 sm:gap-3 shrink-0">
           {step === 'confirm' && (
             <button onClick={() => setStep('paste')}
-              className="px-5 py-3 rounded-2xl font-bold text-sm text-on-surface/60 hover:bg-background transition-colors">
+              className="px-3 sm:px-5 py-3 rounded-2xl whitespace-nowrap font-bold text-sm text-on-surface/60 hover:bg-background transition-colors">
               ← แก้ข้อความ
             </button>
           )}
           <div className="flex-1" />
           <button onClick={handleClose}
-            className="px-5 py-3 rounded-2xl font-bold text-sm text-on-surface/60 hover:bg-background transition-colors">
+            className={cn("px-3 sm:px-5 py-3 rounded-2xl whitespace-nowrap", step === 'confirm' && "hidden sm:block", "font-bold text-sm text-on-surface/60 hover:bg-background transition-colors")}>
             ยกเลิก
           </button>
           {step === 'paste' ? (
             <button onClick={() => handleParse()} disabled={!text.trim()}
-              className="flex items-center gap-2 bg-primary text-white px-6 py-3 rounded-2xl font-black text-sm disabled:opacity-40 hover:scale-105 active:scale-95 transition-transform shadow-lg shadow-primary/20">
+              className="flex items-center gap-2 whitespace-nowrap bg-primary text-white px-5 sm:px-6 py-3 rounded-2xl font-black text-sm disabled:opacity-40 hover:scale-105 active:scale-95 transition-transform shadow-lg shadow-primary/20">
               {source === 'manual' ? 'ถัดไป: เลือกระดับมือ →' : 'วิเคราะห์รายชื่อ →'}
             </button>
           ) : (
             <button onClick={handleImport} disabled={importableIdx.length === 0 || blockedIdx.length > 0}
-              className="flex items-center gap-2 bg-primary text-white px-6 py-3 rounded-2xl font-black text-sm disabled:opacity-40 hover:scale-105 active:scale-95 transition-transform shadow-lg shadow-primary/20">
+              className="flex items-center gap-2 whitespace-nowrap bg-primary text-white px-5 sm:px-6 py-3 rounded-2xl font-black text-sm disabled:opacity-40 hover:scale-105 active:scale-95 transition-transform shadow-lg shadow-primary/20">
               <UserPlus size={16} />
               นำเข้า {importableIdx.length} คน{skippedCount > 0 ? ` (ข้าม ${skippedCount})` : ''}
             </button>

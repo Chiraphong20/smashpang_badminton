@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { Ico } from './Ico';
+import { Check, Pencil, Settings, Trash2 } from 'lucide-react';
 import { AuthPage } from './AuthPage';
 import { InstallApp } from './InstallApp';
 import { AuthShell, authField, authPrimary, authGhost } from './AuthShell';
@@ -55,7 +57,7 @@ export function GroupGate({ notFoundId }: Props) {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const linked = q.get('linked'), autherr = q.get('autherr');
-    if (linked && getUserToken()) setNotice(`เชื่อมต่อบัญชี ${linked === 'line' ? 'LINE' : 'Facebook'} สำเร็จ ✅ ต่อไปเข้าสู่ระบบด้วยปุ่มนี้ได้เลย`);
+    if (linked && getUserToken()) setNotice(`เชื่อมต่อบัญชี ${linked === 'line' ? 'LINE' : 'Facebook'} สำเร็จ ต่อไปเข้าสู่ระบบด้วยปุ่มนี้ได้เลย`);
     else if (autherr && getUserToken()) setNotice(err(autherr));
     if ((linked || autherr) && getUserToken()) history.replaceState(null, '', `${window.location.pathname}?account`);
     const verify = q.get('verify');
@@ -64,7 +66,7 @@ export function GroupGate({ notFoundId }: Props) {
         // ลิงก์ยืนยันอีเมลเก่า (ก่อนยกเลิกขั้นตอนยืนยัน) ยังใช้ได้
         const r = await userApi<{ token: string; error?: string }>('/auth/verify', 'POST', { token: verify });
         history.replaceState(null, '', window.location.pathname);
-        if (r.ok) { setUserToken(r.data.token); setNotice('ยืนยันบัญชีสำเร็จ ยินดีต้อนรับ! 🎉'); }
+        if (r.ok) { setUserToken(r.data.token); setNotice('ยืนยันบัญชีสำเร็จ ยินดีต้อนรับ!'); }
         else setNotice(err(r.data.error));
       }
       loadAccount();
@@ -154,7 +156,7 @@ function OwnerArea({ me, myGroups, notice, onReload, onLogout }: {
       <InstallApp />
 
       {me.role === 'admin' && (
-        <a href="?admin" className={`${authGhost} block text-center`}>⚙️ จัดการระบบ (แอดมิน)</a>
+        <a href="?admin" className={`${authGhost} block text-center`}><Ico i={Settings} /> จัดการระบบ (แอดมิน)</a>
       )}
 
       {!creating ? (
@@ -199,9 +201,9 @@ function OwnerArea({ me, myGroups, notice, onReload, onLogout }: {
                   {mine && (
                     <>
                       <button onClick={() => { setEditId(g.id); setEditName(g.name === g.id ? '' : g.name); setDelId(null); setError(''); }} aria-label={`แก้ชื่อก๊วน ${g.id}`} title="แก้ชื่อ"
-                        className="w-11 shrink-0 rounded-xl border-2 border-gray-100 text-gray-400 hover:text-primary hover:border-primary/40 text-lg">✎</button>
+                        className="w-11 shrink-0 rounded-xl border-2 border-gray-100 text-gray-400 hover:text-primary hover:border-primary/40 text-lg"><Ico i={Pencil} /></button>
                       <button onClick={() => { setDelId(g.id); setDelConfirm(''); setEditId(null); setError(''); }} aria-label={`ลบก๊วน ${g.id}`} title="ลบก๊วน"
-                        className="w-11 shrink-0 rounded-xl border-2 border-gray-100 text-gray-300 hover:text-red-500 hover:border-red-200 text-lg">🗑</button>
+                        className="w-11 shrink-0 rounded-xl border-2 border-gray-100 text-gray-300 hover:text-red-500 hover:border-red-200 text-lg"><Ico i={Trash2} /></button>
                     </>
                   )}
                 </div>
@@ -259,7 +261,7 @@ function LinkAccounts({ me }: { me: Me }) {
       <p className="text-xs font-bold text-gray-400">เชื่อมต่อบัญชี (เข้าสู่ระบบง่ายขึ้น)</p>
       <div className="flex gap-2">
         {items.map(i => i.linked
-          ? <span key={i.key} className="flex-1 text-center py-2.5 rounded-xl bg-gray-100 text-gray-500 text-sm font-bold">✓ เชื่อม {i.label} แล้ว</span>
+          ? <span key={i.key} className="flex-1 text-center py-2.5 rounded-xl bg-gray-100 text-gray-500 text-sm font-bold"><Ico i={Check} /> เชื่อม {i.label} แล้ว</span>
           : <button key={i.key} disabled={!!busy} onClick={() => link(i.key)} className={`flex-1 py-2.5 rounded-xl text-sm font-black disabled:opacity-50 ${i.cls}`}>{busy === i.key ? 'กำลังไป...' : `เชื่อมต่อ ${i.label}`}</button>)}
       </div>
       {error && <p className="text-xs font-bold text-red-500">{error}</p>}

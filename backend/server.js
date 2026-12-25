@@ -3,6 +3,7 @@ import cors from 'cors';
 import { pool } from './db.js';
 import { ensureSchema } from './schema.js';
 import { hashPin, verifyPin, issueToken, requireGroupAuth, requireOwnerRole, loginThrottle, recordLoginResult } from './auth.js';
+import { touchGroup, mountGroupActivity } from './activity.js';
 import { auth, me, admin, publicConfig } from './users.js';
 import { oauth } from './oauth.js';
 import { listings, mountGroupListing } from './listings.js';
@@ -775,17 +776,20 @@ r.post('/state', async (req, res) => {
       });
     }
 
+    let changed = false;
     for (const [key, value] of Object.entries(stateObj)) {
-      await conn.query(
+      const [up] = await conn.query(
         'INSERT INTO system_states (group_id, state_key, state_value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE state_value = VALUES(state_value)',
         [gid, key, JSON.stringify(value)]
       );
+      if (up.affectedRows === 2) changed = true; // 2 = ทับค่าเดิมด้วยค่าใหม่ที่ต่างกัน (1 = เพิ่มแถว/เหมือนเดิม)
     }
 
     const newVersion = currentVersion + 1;
     await conn.query('UPDATE state_meta SET version = ? WHERE group_id = ?', [newVersion, gid]);
 
     await conn.commit();
+    if (changed) await touchGroup(req, true);
     res.json({ success: true, version: newVersion });
   } catch (err) {
     await conn.rollback();
@@ -799,6 +803,7 @@ r.post('/state', async (req, res) => {
 // ตั้ง/เปลี่ยนชื่อก๊วน (ตั้งครั้งแรกตอนเข้าก๊วนที่เพิ่งสร้าง)
 mountGroupListing(r);
 mountGroupPlan(r);
+mountGroupActivity(r);
 mountGroupSignup(r);
 
 r.put('/name', requireOwnerRole, async (req, res) => {
@@ -810,6 +815,36 @@ r.put('/name', requireOwnerRole, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'server_error' });
+  }
+});
+
+// ลบข้อมูลทั้งหมดในก๊วน (เจ้าของเท่านั้น) — ต้องส่งชื่อก๊วนมายืนยัน
+// ลบ: สมาชิก เกม การเงิน ประวัติ สินค้า ราคา พร้อมเพย์ รายชื่อที่ลงชื่อไว้
+// เก็บไว้: บัญชี ชื่อก๊วน แพ็กเกจ (รวมโควตาที่ใช้ไปแล้ว) ผู้ช่วย ประกาศหาสมาชิก
+r.post('/factory-reset', requireOwnerRole, async (req, res) => {
+  const gid = req.params.gid;
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[g]] = await conn.query('SELECT name FROM `groups` WHERE id = ?', [gid]);
+    if (!g || String(req.body?.confirm || '').trim() !== String(g.name || gid).trim()) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'confirm_mismatch' });
+    }
+    // ล็อกเวอร์ชัน แล้วขยับเลข → เครื่องอื่นที่เปิดค้างอยู่จะโดน 409 ไม่เขียนข้อมูลเก่ากลับมา
+    await conn.query('SELECT version FROM state_meta WHERE group_id = ? FOR UPDATE', [gid]);
+    for (const t of ['sessions', 'members', 'settings', 'system_states', 'signup_entries']) {
+      await conn.query(`DELETE FROM ${t} WHERE group_id = ?`, [gid]);
+    }
+    await conn.query('INSERT INTO state_meta (group_id, version) VALUES (?, 1) ON DUPLICATE KEY UPDATE version = version + 1', [gid]);
+    await conn.commit();
+    res.json({ success: true });
+  } catch (err) {
+    await conn.rollback();
+    console.error(err);
+    res.status(500).json({ error: 'server_error' });
+  } finally {
+    conn.release();
   }
 });
 

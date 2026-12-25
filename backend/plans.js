@@ -8,7 +8,7 @@ import { pool } from './db.js';
 // ค่า NULL ในช่อง max_* = ไม่จำกัด
 
 export const ALL_MODES = ['perGame', 'buffet', 'split', 'fun'];
-export const FEATURE_KEYS = ['listing', 'queueScreen', 'signup', 'promptPay', 'history', 'products', 'wallet', 'hallOfFame', 'themes']; // ประกาศหาสมาชิก · หน้าคิวสาธารณะ · ลงชื่อล่วงหน้า · พร้อมเพย์ QR · ประวัติ/รายงาน · สินค้า
+export const FEATURE_KEYS = ['listing', 'queueScreen', 'signup', 'promptPay', 'history', 'products', 'unpaid', 'hallOfFame', 'themes']; // ประกาศหาสมาชิก · หน้าคิวสาธารณะ · ลงชื่อล่วงหน้า · พร้อมเพย์ QR · ประวัติ/รายงาน · สินค้า
 
 const BKK_OFFSET = 7 * 60 * 60 * 1000;
 // เริ่มต้นเดือนตามเวลาไทย (ms)

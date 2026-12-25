@@ -3,6 +3,7 @@ import express from 'express';
 import { pool } from './db.js';
 import { hashPin, verifyPin, issueToken, issueUserToken, hashSecret, userIdFromRequest } from './auth.js';
 import { effectivePlan, usageFor, sanitizeOverrides, mountAdminPlans, monthStartMs } from './plans.js';
+import { activityByGroup, mountAdminActivity } from './activity.js';
 import { emailEnabled, sendMail } from './mailer.js';
 import { oauthStatus } from './oauth.js';
 import { sanitize as sanitizeListing } from './listings.js';
@@ -375,7 +376,7 @@ me.post('/groups/:gid/enter', wrap(async (req, res) => {
     role = 'helper';
   }
   if (g.status === 'suspended' && req.user.role !== 'admin') return res.status(403).json({ error: 'group_suspended' });
-  res.json({ token: issueToken(req.params.gid, role), role });
+  res.json({ token: issueToken(req.params.gid, role, req.user.role === 'admin' && g.owner_id !== req.user.id), role });
 }));
 
 // ───────────────────────── /api/admin (แอดมินระบบ) ─────────────────────────
@@ -418,12 +419,14 @@ admin.delete('/users/:id', wrap(async (req, res) => {
 }));
 
 mountAdminPlans(admin, wrap);
+mountAdminActivity(admin, wrap);
 
 admin.get('/groups', wrap(async (req, res) => {
   const [rows] = await pool.query(
     'SELECT g.id, g.name, g.status, g.created_at, u.display_name AS owner_name, u.email AS owner_email, g.feature_overrides FROM `groups` g LEFT JOIN users u ON u.id = g.owner_id ORDER BY g.created_at DESC'
   );
-  res.json(rows.map(g => ({ id: g.id, name: g.name, status: g.status, createdAt: Number(g.created_at), ownerName: g.owner_name, ownerEmail: g.owner_email, featureOverrides: sanitizeOverrides((() => { try { return JSON.parse(g.feature_overrides); } catch { return {}; } })()) })));
+  const act = await activityByGroup();
+  res.json(rows.filter(g => act.has(g.id)).map(g => ({ id: g.id, activity: act.get(g.id), name: g.name, status: g.status, createdAt: Number(g.created_at), ownerName: g.owner_name, ownerEmail: g.owner_email, featureOverrides: sanitizeOverrides((() => { try { return JSON.parse(g.feature_overrides); } catch { return {}; } })()) })));
 }));
 
 admin.patch('/groups/:id', wrap(async (req, res) => {

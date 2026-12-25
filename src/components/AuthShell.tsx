@@ -1,4 +1,5 @@
 import React from 'react';
+import { ModeIcon } from './Ico';
 
 // โครงหน้าแบบเว็บไซต์: ซ้ายเป็นแบรนด์ ขวาเป็นเนื้อหา — ใช้กับหน้าเข้าก๊วน / PIN / เข้าสู่ระบบ / สมัครสมาชิก
 export const authField = 'w-full px-5 py-4 bg-white rounded-xl border-2 border-gray-200 text-gray-900 font-semibold placeholder:text-gray-400 focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/15 transition-all';
@@ -28,7 +29,8 @@ export function Stepper({ steps, current }: { steps: string[]; current: number }
   );
 }
 
-const HERO_CHIPS: [string, string][] = [['🏸', 'นับเกม'], ['♾️', 'บุฟเฟต์'], ['➗', 'หารเท่า'], ['🔀', 'สุ่มเพื่อน']];
+import type { SessionMode } from '../types';
+const HERO_CHIPS: [SessionMode, string][] = [['perGame', 'นับเกม'], ['buffet', 'บุฟเฟต์'], ['split', 'หารเท่า'], ['fun', 'สุ่มเพื่อน']];
 
 export function AuthShell({ topLeft, topRight, children }: Props) {
   return (
@@ -39,7 +41,7 @@ export function AuthShell({ topLeft, topRight, children }: Props) {
             <img src="/auth-hero.png" alt="SmashPang ชวนเพื่อนมาสนุกทั้งก๊วน" className="absolute inset-0 w-full h-full object-cover object-left" />
             <div className="absolute bottom-5 left-5 right-5 flex flex-wrap gap-2 justify-center">
               {HERO_CHIPS.map(([e, t]) => (
-                <span key={t} className="px-4 py-2 rounded-xl bg-white/90 backdrop-blur text-sm font-black text-gray-800 shadow">{e} {t}</span>
+                <span key={t} className="px-4 py-2 rounded-xl bg-white/90 backdrop-blur text-sm font-black text-gray-800 shadow"><ModeIcon mode={e} /> {t}</span>
               ))}
             </div>
           </div>

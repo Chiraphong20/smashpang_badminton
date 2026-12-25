@@ -39,7 +39,7 @@ export function FindGroups() {
 
       <main className="max-w-5xl mx-auto px-6 py-8 space-y-8">
         <div className="space-y-2">
-          <h1 className="font-headline font-black text-4xl text-gray-900">หาก๊วนตีแบด 🏸</h1>
+          <h1 className="font-headline font-black text-4xl text-gray-900">หาก๊วนตีแบด</h1>
           <p className="text-gray-500">เลือกวัน ระดับมือ แล้วดูว่าก๊วนไหนเปิดรับอยู่</p>
         </div>
 

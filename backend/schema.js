@@ -198,6 +198,8 @@ export async function ensureSchema() {
   await addColumn('users', 'show_line', 'show_line TINYINT(1) NOT NULL DEFAULT 1');
   await addColumn('users', 'contact_done', 'contact_done TINYINT(1) NOT NULL DEFAULT 0');
   await addColumn('groups', 'owner_id', 'owner_id VARCHAR(40) NULL');
+  await addColumn('groups', 'last_seen_at', 'last_seen_at BIGINT NULL');
+  await addColumn('groups', 'last_change_at', 'last_change_at BIGINT NULL');
   await addColumn('group_listings', 'poster', 'poster MEDIUMTEXT NULL');
   await addColumn('groups', 'status', "status ENUM('active', 'suspended') NOT NULL DEFAULT 'active'");
 }

@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { Ico, ModeIcon } from './Ico';
 import {
   Users, TrendingUp, Calendar, Search, LogOut, Check, ChevronUp, ChevronDown,
-  Trash2, ShoppingCart, UserPlus, Clock, Trophy, FileText, ChevronLeft, Bolt, Banknote, X, Plus, RefreshCw, Monitor, Cloud, Upload, Download, CheckCircle2, History, Gift, BarChart3, ChevronRight, Share2, ImageDown
-} from 'lucide-react';
+  Trash2, ShoppingCart, UserPlus, Clock, Trophy, FileText, ChevronLeft, Bolt, Banknote, X, Plus, RefreshCw, Monitor, Cloud, Upload, Download, CheckCircle2, History, Gift, BarChart3, ChevronRight, Share2, ImageDown, ArrowLeftRight, Lock, Pencil, QrCode, Swords } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { Member, Court, PaymentRecord, GameRecord, Snack, Rank, RANKS, RANK_COLORS, RANK_LEVEL_LABELS, SessionRecord, RANK_WEIGHTS, SessionMode, ModeConfig, MODE_LABELS, MODE_THEME, PlayerProfile } from '../types';
@@ -36,13 +36,8 @@ interface Props {
   sessionHistory: SessionRecord[];
   onViewSession: (s: SessionRecord) => void;
   onProcessPayment: (memberId: string, amount: number, method?: string, otherMemberIds?: string[]) => void;
-  /** Wallet / PayLater (เปิดเมื่อก๊วนเปิดฟีเจอร์ wallet) */
-  walletOn?: boolean;
-  /** ปุ่มลัด (Wallet / Hall of Fame / ธีม / ค้นหาคำสั่ง) แสดงบนหน้าหลัก */
+  /** ปุ่มลัด (ค้างชำระ / Hall of Fame / ธีม / ค้นหาคำสั่ง) แสดงบนหน้าหลัก */
   quickActions?: { key: string; icon: any; label: string; badge?: number; run: () => void }[];
-  walletCredit?: (name: string) => number;
-  onPayLater?: (memberId: string, otherMemberIds: string[]) => void;
-  onPayCredit?: (memberId: string, otherMemberIds: string[]) => void;
   onReOpen: (memberId: string) => void;
   onUpdateSnackPrice: (memberId: string, index: number, price: number) => void;
   onPullSession: (date: string) => Promise<any>;
@@ -85,10 +80,7 @@ interface Props {
 
 
 // Modal showing a player's checkout details (snacks, games, and payment)
-function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [], initialOthers = [], onUpdateRank, onRemoveSnack, onUpdateSnackPrice, onPay, onReOpen, isReadOnly, onClose, promptPay, credit = 0, onPayLater, onPayCredit }: {
-  credit?: number;
-  onPayLater?: (otherMemberIds: string[]) => void;
-  onPayCredit?: (otherMemberIds: string[]) => void;
+function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [], initialOthers = [], onUpdateRank, onRemoveSnack, onUpdateSnackPrice, onPay, onReOpen, isReadOnly, onClose, promptPay }: {
   promptPay?: { id: string; name: string };
   member: Member;
   gameHistory: GameRecord[];
@@ -161,23 +153,23 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
         className="absolute inset-0 bg-on-surface/50 backdrop-blur-sm" />
       <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
         onClick={e => e.stopPropagation()}
-        className="bg-white rounded-[2.5rem] w-full max-w-[min(80vw,1400px)] p-8 shadow-2xl relative z-10 max-h-[92vh] flex flex-col">
+        className="bg-white rounded-[2.5rem] w-full sm:max-w-[min(80vw,1400px)] p-5 sm:p-8 shadow-2xl relative z-10 max-h-[92vh] flex flex-col">
 
         {/* Header */}
-        <div className="flex items-center gap-5 mb-6">
+        <div className="flex items-center gap-3 sm:gap-5 mb-4 sm:mb-6">
           <div className="relative group/rank">
-            <div className={cn('w-16 h-16 rounded-[1.5rem] flex items-center justify-center font-black text-xl shrink-0 shadow-lg', RANK_COLORS[member.rank])}>
+            <div className={cn('w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-[1.5rem] flex items-center justify-center font-black text-base sm:text-xl shrink-0 shadow-lg', RANK_COLORS[member.rank])}>
               {member.rank}
             </div>
             {!isReadOnly && (
               <button type="button" onClick={() => setShowRankPick(true)} aria-label="เปลี่ยนระดับมือ" className="absolute inset-0 rounded-[1.5rem]">
-                <span className="absolute -top-1.5 -left-1.5 w-6 h-6 rounded-full bg-white shadow ring-1 ring-on-surface/10 flex items-center justify-center text-xs">✎</span>
+                <span className="absolute -top-1.5 -left-1.5 w-6 h-6 rounded-full bg-white shadow ring-1 ring-on-surface/10 flex items-center justify-center text-xs"><Ico i={Pencil} /></span>
               </button>
             )}
             {showRankPick && <RankPickerModal title={`ระดับมือของ ${member.name}`} current={member.rank} onPick={r => { onUpdateRank(member.id, r); setShowRankPick(false); }} onClose={() => setShowRankPick(false)} />}
           </div>
           <div className="flex-1 min-w-0">
-            <h2 className="font-headline font-black text-3xl tracking-tight leading-none mb-2">{member.name}</h2>
+            <h2 className="font-headline font-black text-xl sm:text-3xl tracking-tight leading-tight line-clamp-2 break-words mb-1 sm:mb-2">{member.name}</h2>
             <div className="flex items-center gap-2">
               {RANK_LEVEL_LABELS[member.rank] && (
                 <>
@@ -188,16 +180,16 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
               <span className="text-xs font-semibold text-on-surface/45">{member.gamesPlayed} เกมส์</span>
             </div>
           </div>
-          <button onClick={onClose} className="p-2.5 rounded-full hover:bg-background shrink-0 text-on-surface/20 hover:text-on-surface transition-colors"><X size={24} /></button>
+          <button onClick={onClose} aria-label="ปิด" className="p-2.5 rounded-full hover:bg-background shrink-0 text-on-surface/40 hover:text-on-surface transition-colors"><X size={24} /></button>
         </div>
 
         {/* Cost summary cards */}
-        <div className="grid grid-cols-2 gap-3 mb-6">
-          <div className="bg-primary/5 rounded-[1.5rem] p-4 text-center border border-primary/5">
-            <p className="text-xs font-semibold text-primary/50 mb-1">ยอดรวม (ค่ากิจกรรม / ค่าลูก)</p>
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-4 sm:mb-6">
+          <div className="bg-primary/5 rounded-2xl sm:rounded-[1.5rem] p-2.5 sm:p-4 text-center border border-primary/5">
+            <p className="text-xs font-semibold text-primary/50 mb-1">ค่าสนาม + ค่าลูก</p>
             <p className="font-headline font-black text-2xl text-primary">฿{((member.totalCourt ?? member.courtBalance) + (member.totalShuttle ?? member.shuttleBalance)).toFixed(0)}</p>
           </div>
-          <div className="bg-tertiary/5 rounded-[1.5rem] p-4 text-center border border-tertiary/5 shadow-inner">
+          <div className="bg-tertiary/5 rounded-2xl sm:rounded-[1.5rem] p-2.5 sm:p-4 text-center border border-tertiary/5 shadow-inner">
             <p className="text-xs font-semibold text-tertiary/50 mb-1">สินค้า</p>
             <p className="font-headline font-black text-2xl text-tertiary">฿{(member.totalSnack || member.snackBalance || paidSnackHistory.reduce((a,s)=>a+s.price,0)).toFixed(0)}</p>
           </div>
@@ -294,12 +286,12 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
                       won ? 'bg-emerald-50 border-emerald-400 shadow-sm shadow-emerald-200/60' : ours ? 'bg-blue-50/70 border-blue-100' : 'bg-orange-50/70 border-orange-100',
                       lost && 'opacity-60')}>
                       <p className={cn('text-[11px] font-black mb-2 flex items-center gap-1', won ? 'text-emerald-700' : ours ? 'text-blue-600' : 'text-orange-600')}>
-                        {won ? '🏆' : ours ? '🤝' : '⚔️'} {label}{won ? ' · ชนะ' : ''}
+                        {won ? <Ico i={Trophy} /> : ours ? <Ico i={Users} /> : <Ico i={Swords} />} {label}{won ? ' · ชนะ' : ''}
                       </p>
                       <div className="space-y-1.5">
                         {list.map(p => (
                           <div key={p.id} className={cn('flex items-center gap-2 rounded-xl px-2 py-1.5 bg-white border', p.id === member.id ? 'border-primary/40 ring-1 ring-primary/20' : 'border-on-surface/5')}>
-                            <span className={cn('shrink-0 min-w-[2rem] text-center px-1.5 py-0.5 rounded-md text-[10px] font-black leading-none', RANK_COLORS[p.rank])}>{p.rank}</span>
+                            <span className={cn('hidden sm:inline-block shrink-0 min-w-[2rem] text-center px-1.5 py-0.5 rounded-md text-[10px] font-black leading-none', RANK_COLORS[p.rank])}>{p.rank}</span>
                             <span className={cn('truncate text-sm', p.id === member.id ? 'font-black text-primary' : 'font-bold text-on-surface/75')}>{p.name}{p.id === member.id ? ' (คุณ)' : ''}</span>
                           </div>
                         ))}
@@ -320,7 +312,7 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
                         {res && (
                           <span className={cn('shrink-0 px-3 py-1 rounded-full text-xs font-black',
                             res === 'win' ? 'bg-emerald-500 text-white' : res === 'lose' ? 'bg-red-100 text-red-600' : 'bg-slate-200 text-slate-600')}>
-                            {res === 'win' ? '🏆 ชนะ' : res === 'lose' ? 'แพ้' : 'เสมอ'}
+                            {res === 'win' ? <><Ico i={Trophy} /> ชนะ</> : res === 'lose' ? 'แพ้' : 'เสมอ'}
                           </span>
                         )}
                       </div>
@@ -342,7 +334,7 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
                         )}
                       </div>
                       <div className="flex items-center justify-between px-4 py-2.5 border-t border-on-surface/5 text-xs font-bold">
-                        <span className="text-on-surface/45 flex items-center gap-1.5">🏸 ใช้ {g.shuttlesUsed} ลูก</span>
+                        <span className="text-on-surface/45 flex items-center gap-1.5"><Ico i={ShuttleIcon} /> ใช้ {g.shuttlesUsed} ลูก</span>
                         <span className="text-primary font-black text-sm">฿{cost}</span>
                       </div>
                     </div>
@@ -357,7 +349,7 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
         {!isReadOnly && member.status !== 'paid' && (payable.length > 0 || chosen.length > 0) && (
           <div className="mt-4 rounded-3xl border border-primary/15 bg-primary/5 p-4 space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <h4 className="text-sm font-black text-primary">👥 จ่ายให้คนอื่นพร้อมกัน</h4>
+              <h4 className="text-sm font-black text-primary"><Ico i={Users} /> จ่ายให้คนอื่นพร้อมกัน</h4>
               <button type="button" onClick={() => { setPicking(v => !v); setPickQ(''); }} aria-label="เลือกคนที่จะจ่ายให้"
                 className="px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-black hover:scale-105 active:scale-95 transition-transform">
                 {picking ? 'ปิดรายชื่อ' : '+ เลือกคน'}
@@ -421,7 +413,7 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
         {/* หลังจ่ายแล้ว: ใครจ่ายให้ใคร เท่าไหร่ */}
         {member.status === 'paid' && paidCovers && paidCovers.length > 1 && (
           <div className="mt-4 rounded-3xl border border-green-500/20 bg-green-500/5 p-4 space-y-1.5">
-            <h4 className="text-sm font-black text-green-600">👥 จ่ายรวมกัน {paidCovers.length} คน · ฿{paidCovers.reduce((a, c) => a + c.amount, 0).toLocaleString()}</h4>
+            <h4 className="text-sm font-black text-green-600"><Ico i={Users} /> จ่ายรวมกัน {paidCovers.length} คน · ฿{paidCovers.reduce((a, c) => a + c.amount, 0).toLocaleString()}</h4>
             {paidCovers.map((c, i) => (
               <div key={c.id} className="flex items-center gap-2 text-sm font-bold bg-white rounded-xl px-3 py-2.5">
                 <span className="flex-1 min-w-0 truncate text-on-surface/80">
@@ -436,9 +428,9 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
         </div>
 
         {/* Footer Checkout */}
-        <div className="mt-8 pt-6 border-t border-on-surface/5 flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-6">
-            <div className="flex-1">
+        <div className="mt-3 sm:mt-8 pt-3 sm:pt-6 border-t border-on-surface/5 flex flex-col gap-3 sm:gap-4">
+          <div className="flex items-center justify-between gap-3 sm:gap-6">
+            <div className="flex-1 min-w-0">
               <p className="text-xs font-bold text-on-surface/40 mb-1">ยอดเงินที่รับมาจริง</p>
               <div className="flex items-baseline gap-1 group">
                 <span className="font-black text-2xl text-error/40 group-focus-within:text-error transition-colors">฿</span>
@@ -452,7 +444,7 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
                       onPay(displayAmount, selectedOthers);
                     }
                   }}
-                  className="bg-transparent border-none p-0 font-headline font-black text-4xl text-error tracking-tight focus:ring-0 w-full"
+                  className="bg-transparent border-none p-0 font-headline font-black text-3xl sm:text-4xl text-error tracking-tight focus:ring-0 w-full min-w-0"
                 />
               </div>
               {manualAmount !== null && manualAmount !== totalBalance && manualAmount >= 0 && (
@@ -462,9 +454,9 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
             {!isReadOnly && member.status !== 'paid' && displayAmount >= 0 && (
               <button
                 onClick={() => onPay(displayAmount, selectedOthers)}
-                className="flex-1 max-w-[200px] flex items-center justify-center gap-3 bg-primary text-white py-4 rounded-[1.5rem] font-black text-lg shadow-xl shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all"
+                className="shrink-0 px-5 sm:px-8 flex items-center justify-center gap-2 sm:gap-3 whitespace-nowrap bg-primary text-white py-4 rounded-2xl font-black text-base sm:text-lg shadow-xl shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all"
               >
-                <Banknote size={24} />
+                <Banknote size={22} className="shrink-0" />
                 รับเงิน & ปิดยอด
               </button>
             )}
@@ -497,31 +489,13 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
               <div className="space-y-3">
                 <button onClick={() => setShowQr(v => !v)}
                   className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-sky-50 text-[#1a4f9c] border-2 border-sky-200 font-black text-sm hover:bg-sky-100 transition-colors">
-                  📱 {showQr ? 'ซ่อน' : 'แสดง'} QR พร้อมเพย์ ฿{displayAmount.toLocaleString()}
+                  <Ico i={QrCode} /> {showQr ? 'ซ่อน' : 'แสดง'} QR พร้อมเพย์ ฿{displayAmount.toLocaleString()}
                 </button>
                 {showQr && <div className="flex justify-center"><PromptPayQR id={promptPay.id} name={promptPay.name} amount={displayAmount} /></div>}
               </div>
             ) : (
               <p className="text-xs font-semibold text-on-surface/40 text-center">อยากให้ลูกค้าสแกนจ่ายได้เลย? ตั้งเลขพร้อมเพย์ที่ ตั้งค่า → พร้อมเพย์รับเงิน แล้ว QR พร้อมยอดจะขึ้นตรงนี้</p>
             )
-          )}
-
-          {/* Wallet: ค้างไว้ก่อน (PayLater) / หักเครดิต */}
-          {!isReadOnly && member.status !== 'paid' && totalBalance > 0 && (onPayLater || (onPayCredit && credit > 0)) && (
-            <div className="flex flex-col sm:flex-row gap-2">
-              {onPayCredit && credit > 0 && (
-                <button onClick={() => onPayCredit(selectedOthers)}
-                  className="flex-1 py-3 rounded-2xl bg-green-50 text-green-700 border-2 border-green-200 font-black text-sm hover:bg-green-100 transition-colors">
-                  👛 หักเครดิต ฿{Math.min(credit, totalBalance).toLocaleString()} (มี ฿{credit.toLocaleString()})
-                </button>
-              )}
-              {onPayLater && (
-                <button onClick={() => { if (confirm(`บันทึกค้างจ่าย ฿${totalBalance.toLocaleString()} ไว้ใน Wallet ของ ${member.name}${selectedOthers.length ? ' (และคนที่จ่ายรวม)' : ''} แล้วปิดยอดวันนี้?`)) onPayLater(selectedOthers); }}
-                  className="flex-1 py-3 rounded-2xl bg-amber-50 text-amber-700 border-2 border-amber-200 font-black text-sm hover:bg-amber-100 transition-colors">
-                  🕒 ค้างไว้ก่อน (PayLater)
-                </button>
-              )}
-            </div>
           )}
 
           {/* Warning for negative amounts */}
@@ -652,7 +626,7 @@ export function DashboardTab({
   members, courts, snacks, paymentHistory, gameHistory,
   onAddSnack, onUpdateRank, onRemoveSnack, onUpdateSnackPrice, viewingSession, onCloseSession,
   sessionHistory, onViewSession,
-  onProcessPayment, onReOpen, onPullSession, walletOn = false, quickActions = [], walletCredit, onPayLater, onPayCredit,
+  onProcessPayment, onReOpen, onPullSession, quickActions = [],
   onAddCourt, isSidebarCollapsed, onCheckIn, onRemove, onResetDay,
   onClearBoard, onUpdateGame,
   isSyncing, onImportLine,
@@ -1059,7 +1033,7 @@ export function DashboardTab({
         return (
           <div className="rounded-3xl p-4 sm:p-5 border-2 space-y-3" style={{ backgroundColor: t.soft, borderColor: t.color + '55' }}>
             <div className="flex flex-wrap items-center gap-3">
-              <span className="px-4 py-1.5 rounded-full text-white text-sm font-black shadow-sm" style={{ backgroundColor: t.color }}>{t.emoji} โหมด{MODE_LABELS[mode]}</span>
+              <span className="px-4 py-1.5 rounded-full text-white text-sm font-black shadow-sm" style={{ backgroundColor: t.color }}><ModeIcon mode={mode} /> โหมด{MODE_LABELS[mode]}</span>
               {(() => {
                 const canEdit = !isReadOnly && ((mode === 'perGame' && !!onChangeCourtFee && !!onChangeShuttlePrice) || mode === 'buffet');
                 const num = (v: string) => Math.max(0, Number(v) || 0);
@@ -1082,7 +1056,7 @@ export function DashboardTab({
                 return canEdit ? (
                   <button onClick={() => setEditPrice(true)} title="แตะเพื่อแก้ราคา"
                     className="text-sm font-bold flex-1 min-w-[12rem] text-left underline decoration-dotted underline-offset-4 hover:opacity-80" style={{ color: t.color }}>
-                    {desc} <span className="no-underline">✏️</span>
+                    {desc} <span className="no-underline"><Ico i={Pencil} /></span>
                   </button>
                 ) : (
                   <p className="text-sm font-bold flex-1 min-w-[12rem]" style={{ color: t.color }}>{desc}</p>
@@ -1091,13 +1065,13 @@ export function DashboardTab({
               {promptPayOn && <button onClick={() => setShowPayQr(true)}
                 className="px-5 py-2.5 rounded-2xl text-white text-sm font-black shadow-lg ring-4 ring-white/70 hover:scale-105 active:scale-95 transition-transform flex items-center gap-2"
                 style={{ background: 'linear-gradient(135deg, #1a4f9c, #0ea5e9)', boxShadow: '0 8px 20px -6px rgba(14,165,233,.65)' }}>
-                <span className="text-base">📱</span> สแกนจ่าย
+                <QrCode size={17} /> สแกนจ่าย
               </button>}
               {onSwitchMode && (
                 <div className="relative">
                   <button onClick={() => setModeMenu(v => !v)}
                     className="px-3.5 py-1.5 rounded-xl bg-white text-xs font-black shadow-sm border hover:shadow transition-all" style={{ color: t.color, borderColor: t.color + '55' }}>
-                    ⇄ เปลี่ยนโหมด
+                    <Ico i={ArrowLeftRight} /> เปลี่ยนโหมด
                   </button>
                   {modeMenu && (
                     <div className="absolute right-0 top-full mt-2 z-30 w-60 bg-white rounded-2xl shadow-2xl border border-on-surface/10 p-2 space-y-1">
@@ -1109,8 +1083,8 @@ export function DashboardTab({
                           <button key={m} disabled={locked || on} onClick={() => { setModeMenu(false); onSwitchMode(m); }}
                             className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-sm font-black disabled:opacity-50"
                             style={{ backgroundColor: on ? MODE_THEME[m].soft : undefined, color: MODE_THEME[m].color }}>
-                            <span>{MODE_THEME[m].emoji}</span><span className="flex-1">{MODE_LABELS[m]}</span>
-                            {on && <span className="text-[11px]">ใช้อยู่</span>}{locked && <span className="text-xs">🔒</span>}
+                            <ModeIcon mode={m} /><span className="flex-1">{MODE_LABELS[m]}</span>
+                            {on && <span className="text-[11px]">ใช้อยู่</span>}{locked && <span className="text-xs"><Ico i={Lock} /></span>}
                           </button>
                         );
                       })}
@@ -1320,7 +1294,7 @@ export function DashboardTab({
                     <PlayerBadge zoom rank={m.rank} name={m.name} profile={profiles[m.id]} className="w-11 h-11 rounded-xl text-sm shadow-sm" />
                     {!isReadOnly && (
                       <button type="button" onClick={e => { e.stopPropagation(); setRankPickId(m.id); }} aria-label="เปลี่ยนระดับมือ" className={cn('absolute rounded-xl', profiles[m.id]?.avatar ? '-top-2 -left-2 w-7 h-7 rounded-full' : 'inset-0')}>
-                        <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-white shadow ring-1 ring-on-surface/10 flex items-center justify-center text-[10px]">✎</span>
+                        <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-white shadow ring-1 ring-on-surface/10 flex items-center justify-center text-[10px]"><Ico i={Pencil} /></span>
                       </button>
                     )}
                   </div>
@@ -1331,7 +1305,7 @@ export function DashboardTab({
                       settled ? 'bg-green-500 text-white' :
                         m.status === 'playing' ? 'bg-green-100 text-green-700' :
                           m.status === 'waiting' ? 'bg-secondary/10 text-secondary' : 'bg-on-surface/5 text-on-surface/40')}>
-                      {settled ? '✓ จ่ายแล้ว' : m.status === 'playing' ? '🏸 กำลังเล่น' : m.status === 'waiting' ? '⌛ รอคิว' : '😴 พัก'}
+                      {settled ? <><Ico i={Check} /> จ่ายแล้ว</> : m.status === 'playing' ? 'กำลังเล่น' : m.status === 'waiting' ? 'รอคิว' : 'พัก'}
                     </span>
                   </div>
                   <div className="text-right shrink-0">
@@ -1498,7 +1472,7 @@ export function DashboardTab({
                     <PlayerBadge zoom rank={m.rank} name={m.name} profile={profiles[m.id]} className={cn('w-10 h-10 rounded-xl text-sm shadow-sm transition-transform group-hover:scale-105', isHighlighted && 'scale-105')} />
                     {!isReadOnly && (
                       <button type="button" onClick={e => { e.stopPropagation(); setRankPickId(m.id); }} aria-label="เปลี่ยนระดับมือ" title="เปลี่ยนระดับมือ" className={cn('absolute rounded-xl', profiles[m.id]?.avatar ? '-top-2 -left-2 w-7 h-7 rounded-full' : 'inset-0')}>
-                        <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-white shadow ring-1 ring-on-surface/10 flex items-center justify-center text-[10px]">✎</span>
+                        <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-white shadow ring-1 ring-on-surface/10 flex items-center justify-center text-[10px]"><Ico i={Pencil} /></span>
                       </button>
                     )}
                   </div>
@@ -1518,7 +1492,7 @@ export function DashboardTab({
                         isSettled ? 'bg-green-500 text-white' :
                           m.status === 'playing' ? 'bg-green-100 text-green-700' :
                             m.status === 'waiting' ? 'bg-secondary/10 text-secondary' : 'bg-on-surface/5 text-on-surface/30')}>
-                        {isSettled ? '✓ จ่ายแล้ว' : m.status === 'playing' ? '🏸 เล่น' : m.status === 'waiting' ? '⌛ รอ' : '😴 พักค้าง'}
+                        {isSettled ? <><Ico i={Check} /> จ่ายแล้ว</> : m.status === 'playing' ? 'เล่น' : m.status === 'waiting' ? 'รอ' : 'พักค้าง'}
                       </span>
                       {(m.status === 'resting' || isSettled) && !isReadOnly && (
                         <button
@@ -1783,9 +1757,6 @@ export function DashboardTab({
             onRemoveSnack={onRemoveSnack}
             onUpdateSnackPrice={onUpdateSnackPrice}
             isReadOnly={isReadOnly}
-            credit={walletOn && walletCredit ? Math.max(0, walletCredit(activeCheckoutMember.name)) : 0}
-            onPayLater={walletOn && onPayLater ? (otherIds) => { onPayLater(activeCheckoutMember.id, otherIds); setSelectedMemberId(null); setBulkCheckoutInfo(null); setCheckedIds([]); } : undefined}
-            onPayCredit={walletOn && onPayCredit ? (otherIds) => { onPayCredit(activeCheckoutMember.id, otherIds); setSelectedMemberId(null); setBulkCheckoutInfo(null); setCheckedIds([]); } : undefined}
             onPay={(amount, otherIds) => {
               onProcessPayment(activeCheckoutMember.id, amount, 'Cash', otherIds);
               setSelectedMemberId(null);

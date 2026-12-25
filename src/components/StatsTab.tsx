@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Ico, ModeIcon } from './Ico';
+import { ShuttleIcon } from './ShuttleIcon';
 import { format } from 'date-fns';
 import { th } from 'date-fns/locale';
 import { BarChart3, Trophy, Wallet, Swords, Calculator, CalendarRange, Layers, ListOrdered, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ImageDown } from 'lucide-react';
@@ -211,9 +213,9 @@ export function StatsTab({ groupName, members, gameHistory, sessionHistory, paym
           {[...games].sort((a, b) => b.playedAt - a.playedAt).slice(0, 15).map(g => (
             <div key={g.id} className="flex items-center gap-3 text-sm py-1.5 border-b border-on-surface/5 last:border-0">
               <span className="text-xs text-on-surface/40 w-24 shrink-0">{format(g.playedAt, 'dd/MM HH:mm')}</span>
-              <span className={cn('flex-1 truncate', typeof g.scoreA === 'number' && g.scoreA > g.scoreB! && 'font-black text-emerald-700')}>{typeof g.scoreA === 'number' && g.scoreA > g.scoreB! ? '🏆 ' : ''}{g.players.slice(0, 2).map(p => p.name).join(' & ')}</span>
+              <span className={cn('flex-1 truncate', typeof g.scoreA === 'number' && g.scoreA > g.scoreB! && 'font-black text-emerald-700')}>{typeof g.scoreA === 'number' && g.scoreA > g.scoreB! ? <><Ico i={Trophy} /> </> : ''}{g.players.slice(0, 2).map(p => p.name).join(' & ')}</span>
               <span className="font-headline font-black text-xs text-on-surface/50 shrink-0">{typeof g.scoreA !== 'number' ? 'vs' : g.scoreA === g.scoreB ? 'เสมอ' : 'ชนะ'}</span>
-              <span className={cn('flex-1 truncate text-right', typeof g.scoreA === 'number' && g.scoreB! > g.scoreA && 'font-black text-emerald-700')}>{g.players.slice(2, 4).map(p => p.name).join(' & ')}{typeof g.scoreA === 'number' && g.scoreB! > g.scoreA ? ' 🏆' : ''}</span>
+              <span className={cn('flex-1 truncate text-right', typeof g.scoreA === 'number' && g.scoreB! > g.scoreA && 'font-black text-emerald-700')}>{g.players.slice(2, 4).map(p => p.name).join(' & ')}{typeof g.scoreA === 'number' && g.scoreB! > g.scoreA ? <> <Ico i={Trophy} /></> : ''}</span>
             </div>
           ))}
         </section>
@@ -259,7 +261,7 @@ export function StatsTab({ groupName, members, gameHistory, sessionHistory, paym
           {(Object.keys(MODE_LABELS) as SessionMode[]).map(m => (
             <button key={m} onClick={() => setModeFilter(m)}
               style={{ backgroundColor: modeFilter === m ? MODE_THEME[m].color : MODE_THEME[m].soft, color: modeFilter === m ? '#fff' : MODE_THEME[m].color }}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold">{MODE_THEME[m].emoji} {MODE_LABELS[m]}</button>
+              className="px-3 py-1.5 rounded-lg text-xs font-bold"><ModeIcon mode={m} /> {MODE_LABELS[m]}</button>
           ))}
         </div>
       </section>
@@ -357,7 +359,7 @@ export function StatsTab({ groupName, members, gameHistory, sessionHistory, paym
           })}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-bold text-primary/55">
             <span>S = Top 15% · A = ถึง 40% · B = ถึง 75% · C = ที่เหลือ</span>
-            <span>🏸 SmashPang · {appHostLabel()}</span>
+            <span><Ico i={ShuttleIcon} /> SmashPang · {appHostLabel()}</span>
           </div>
         </section>
       ) : (
@@ -367,7 +369,7 @@ export function StatsTab({ groupName, members, gameHistory, sessionHistory, paym
               <div className="text-center space-y-0.5">
                 <p className="text-xs font-black tracking-widest text-amber-700/75">SMASHPANG PODIUM · {periodLabel}</p>
                 <h3 className="font-headline font-black text-xl sm:text-2xl text-primary">
-                  🏆 {groupName || 'อันดับยอดเยี่ยม'} · {metricLabel}
+                  <Ico i={Trophy} /> {groupName || 'อันดับยอดเยี่ยม'} · {metricLabel}
                 </h3>
               </div>
               <div className="grid grid-cols-3 gap-2 sm:gap-4 items-end">
@@ -378,7 +380,7 @@ export function StatsTab({ groupName, members, gameHistory, sessionHistory, paym
                     <button key={r.key} onClick={() => setProfileId(r.key)}
                       className={cn('rounded-3xl bg-white border-2 shadow-sm px-2 sm:px-4 text-center transition-all hover:-translate-y-1 hover:shadow-lg flex flex-col items-center',
                         place === 1 ? 'pt-6 pb-5 border-amber-300 bg-amber-50' : place === 2 ? 'pt-4 pb-4 border-slate-200' : 'pt-4 pb-4 border-orange-200')}>
-                      <div className="text-3xl sm:text-4xl leading-none">{place === 1 ? '🥇' : place === 2 ? '🥈' : '🥉'}</div>
+                      <div className={cn('w-9 h-9 rounded-full flex items-center justify-center font-headline font-black text-lg', place === 1 ? 'bg-amber-400 text-amber-950' : place === 2 ? 'bg-slate-300 text-slate-800' : 'bg-orange-300 text-orange-950')}>{place}</div>
                       <Avatar name={r.name} profile={profiles[r.key]} className="w-12 h-12 sm:w-14 sm:h-14 mt-2" textClass="text-xl" />
                       <p className="font-headline font-black text-sm sm:text-lg truncate mt-1 max-w-full">{dispName(r)}</p>
                       {nick(r) && <p className="text-[11px] font-semibold text-on-surface/45 truncate max-w-full">“{nick(r)}”</p>}
@@ -389,7 +391,7 @@ export function StatsTab({ groupName, members, gameHistory, sessionHistory, paym
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-bold text-primary/55">
                 <span>รวม {games.length} แมตซ์ · ผู้เล่น {playersWithGames.length} คน</span>
-                <span>🏸 SmashPang · {appHostLabel()}</span>
+                <span><Ico i={ShuttleIcon} /> SmashPang · {appHostLabel()}</span>
               </div>
             </section>
           )}

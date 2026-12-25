@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { UserPlus, Trash2, ChevronRight, FileText, X, Search, UserRound, LayoutGrid, List, Camera, ChevronLeft, ChevronsLeft, ChevronsRight, GitMerge } from 'lucide-react';
+import { Ico } from './Ico';
+import { UserPlus, Trash2, ChevronRight, FileText, X, Search, UserRound, LayoutGrid, List, Camera, ChevronLeft, ChevronsLeft, ChevronsRight, GitMerge, Pencil, UserCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { RankPickerModal } from './RankPickerModal';
 import { Member, Rank, RANKS, RANK_GROUPS, RANK_COLORS, RANK_LEVEL_LABELS, GameRecord, SessionRecord, PlayerProfile } from '../types';
 import { PlayerProfileModal } from './PlayerProfileModal';
 import { PlayerBadge } from './Avatar';
+import { CheckInList } from './CheckInList';
 import { SkillBoard } from './SkillBoard';
 import { BulkAvatarModal } from './BulkAvatarModal';
 import { MergeMembersModal } from './MergeMembersModal';
@@ -30,6 +32,7 @@ interface Props {
   onUpdateName: (memberId: string, name: string) => void;
   onAddCourt: () => void;
   onCheckIn: (memberId: string) => void;
+  onCheckOut: (memberId: string) => void;
   onBulkCheckIn: (ids: string[]) => void;
   onBulkRemove: (ids: string[]) => void;
   onBulkUpdateRank: (ids: string[], rank: Rank) => void;
@@ -46,14 +49,14 @@ const paidOf = (m: Member) => Math.max(0, chargedOf(m) - Math.round(m.balance));
 
 export function MembersTab({ 
   members, groupName = '', gameHistory = [], sessionHistory = [], profiles = {}, onSaveProfile, searchQuery, onSearch, onRemove, onAddMember, onNewMember, onImportLine, 
-  onUpdateRank, onUpdateName, onAddCourt, onCheckIn,
+  onUpdateRank, onUpdateName, onAddCourt, onCheckIn, onCheckOut,
   onBulkCheckIn, onBulkRemove, onBulkUpdateRank, onMergeMembers
 }: Props) {
   const [filter, setFilter] = useState<Filter>('all');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [profileId, setProfileId] = useState<string | null>(null);
-  const [view, setView] = useState<'list' | 'board'>('list');
+  const [view, setView] = useState<'checkin' | 'list' | 'board'>('checkin');
   const [showBulkRank, setShowBulkRank] = useState(false);
   const [rankPickId, setRankPickId] = useState<string | null>(null);
   const [showBulkAvatar, setShowBulkAvatar] = useState(false);
@@ -144,12 +147,20 @@ export function MembersTab({
       </div>
 
       {/* มุมมอง: รายการ / ตารางระดับมือ */}
-      <div className="flex bg-white rounded-2xl p-1 shadow-sm border border-on-surface/5 w-fit">
-        <button onClick={() => setView('list')} className={cn('flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-black', view === 'list' ? 'bg-primary text-white' : 'text-on-surface/55')}><List size={15} /> รายการ</button>
-        <button onClick={() => setView('board')} className={cn('flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-black', view === 'board' ? 'bg-primary text-white' : 'text-on-surface/55')}><LayoutGrid size={15} /> ตารางระดับมือ</button>
+      <div className="flex bg-white rounded-2xl p-1 shadow-sm border border-on-surface/5 w-full sm:w-fit [&>button]:flex-1 [&>button]:justify-center [&>button]:whitespace-nowrap">
+        <button onClick={() => setView('checkin')} className={cn('flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl text-sm font-black', view === 'checkin' ? 'bg-primary text-white' : 'text-on-surface/55')}><UserCheck size={15} /> เช็คอิน</button>
+        <button onClick={() => setView('list')} className={cn('flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl text-sm font-black', view === 'list' ? 'bg-primary text-white' : 'text-on-surface/55')}><List size={15} /> จัดการ</button>
+        <button onClick={() => setView('board')} className={cn('flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl text-sm font-black', view === 'board' ? 'bg-primary text-white' : 'text-on-surface/55')}><LayoutGrid size={15} /> ระดับมือ</button>
       </div>
 
-      {view === 'board' ? (
+      {view === 'checkin' ? (
+        <>
+          <CheckInList members={members} profiles={profiles} query={searchQuery} onCheckIn={onCheckIn} onCheckOut={onCheckOut} />
+          {onNewMember && searchQuery.trim() && !members.some(m => m.name.trim().toLowerCase() === searchQuery.trim().toLowerCase()) && (
+            <div className="bg-white rounded-3xl border border-on-surface/5"><AddFromSearch name={searchQuery.trim()} onAdd={onNewMember} onDone={() => onSearch('')} /></div>
+          )}
+        </>
+      ) : view === 'board' ? (
         <SkillBoard members={members} profiles={profiles} groupName={groupName || 'ก๊วนของเรา'} onOpenProfile={setProfileId} />
       ) : (<>
       {/* Filter Row */}
@@ -194,7 +205,7 @@ export function MembersTab({
           <div className="col-span-full flex items-center gap-4 px-2">
              <button
                onClick={() => setSelectedIds(prev => paged.every(m => prev.includes(m.id)) ? prev.filter(id => !paged.some(m => m.id === id)) : [...new Set([...prev, ...paged.map(m => m.id)])])}
-               className="text-xs font-bold text-primary hover:underline"
+               className="py-2.5 text-sm font-bold text-primary hover:underline"
              >
                {paged.every(m => selectedIds.includes(m.id)) ? 'ยกเลิกการเลือกในหน้านี้' : 'เลือกทั้งหมดในหน้านี้'}
              </button>
@@ -217,17 +228,17 @@ export function MembersTab({
                 
                 {/* Selection Overlay/Checkbox */}
                 <div className={cn(
-                  "absolute top-4 right-4 w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all z-10",
+                  "absolute top-4 right-4 w-7 h-7 rounded-lg border-2 flex items-center justify-center transition-all z-10",
                   isSelected ? "bg-primary border-primary text-white" : "border-on-surface/10 bg-white"
                 )}>
                   {isSelected && <ChevronRight size={14} strokeWidth={4} className="rotate-90" />}
                 </div>
 
-                <div className="flex items-start gap-4">
+                <div className="flex items-start gap-4 pr-9">
                 <button type="button" onClick={(e) => { e.stopPropagation(); setRankPickId(member.id); }} aria-label={`เปลี่ยนระดับมือของ ${member.name}`}
                   className="relative group/rank shrink-0 active:scale-95 transition-transform">
                   <PlayerBadge zoom rank={member.rank} name={member.name} profile={profiles[member.id]} className="w-14 h-14 rounded-2xl text-base transition-transform group-hover/rank:scale-105" />
-                  <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-white shadow ring-1 ring-on-surface/10 flex items-center justify-center text-[10px]">✎</span>
+                  <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-white shadow ring-1 ring-on-surface/10 flex items-center justify-center text-[10px]"><Ico i={Pencil} /></span>
                 </button>
                 <div className="flex-1 min-w-0">
                   <div className="group/name relative">
@@ -240,7 +251,7 @@ export function MembersTab({
                     />
                   </div>
                   {profiles[member.id]?.nickname && <p className="text-xs font-semibold text-on-surface/50 truncate">“{profiles[member.id]!.nickname}”</p>}
-                  {member.rank === '?' && <button type="button" onClick={(e) => { e.stopPropagation(); setRankPickId(member.id); }} className="mt-0.5 text-[11px] font-black text-slate-500 bg-slate-100 rounded-full px-2 py-0.5 hover:bg-slate-200">ยังไม่ระบุระดับมือ · แตะเพื่อตั้ง</button>}
+                  {member.rank === '?' && <button type="button" onClick={(e) => { e.stopPropagation(); setRankPickId(member.id); }} className="mt-0.5 text-[11px] font-black text-slate-500 bg-slate-100 rounded-full px-3 py-2 hover:bg-slate-200">ยังไม่ระบุระดับมือ · แตะเพื่อตั้ง</button>}
                   {RANK_LEVEL_LABELS[member.rank] && <p className="text-xs font-bold text-primary">{RANK_LEVEL_LABELS[member.rank]}</p>}
                   <div className="flex items-center gap-3 mt-2">
                     <span className="text-xs font-semibold text-on-surface/45">{member.gamesPlayed} เกม</span>
@@ -254,24 +265,24 @@ export function MembersTab({
 
               <div className="flex items-center justify-between mt-4 pt-4 border-t border-on-surface/5">
                 <div className="flex items-center gap-2">
-                  <div className={cn('text-xs font-semibold px-3 py-1 rounded-full',
+                  <div className={cn('text-xs font-semibold px-3 py-1 rounded-full whitespace-nowrap', member.status === 'resting' && 'hidden',
                     member.status === 'playing' ? 'bg-tertiary/10 text-tertiary' :
                     member.status === 'waiting' ? 'bg-secondary/10 text-secondary' :
                     'bg-on-surface/5 text-on-surface/40')}>
-                    {member.status === 'playing' ? '🏸 เล่นอยู่' : member.status === 'waiting' ? '⏳ รอในคิว' : '💤 พักผ่อน'}
+                    {member.status === 'playing' ? 'เล่นอยู่' : member.status === 'waiting' ? 'รอในคิว' : member.status === 'paid' ? 'จ่ายแล้ว' : 'พัก'}
                   </div>
                   {member.status === 'resting' && (
                     <button
-                      onClick={() => onCheckIn(member.id)}
-                      className="text-xs font-bold bg-primary text-white px-3 py-1 rounded-full hover:scale-105 active:scale-95 transition-all flex items-center gap-1.5 shadow-sm shadow-primary/20"
+                      onClick={(e) => { e.stopPropagation(); onCheckIn(member.id); }}
+                      className="text-sm font-bold whitespace-nowrap bg-primary text-white px-4 py-2.5 rounded-xl hover:scale-105 active:scale-95 transition-all flex items-center gap-1.5 shadow-sm shadow-primary/20"
                     >
-                      <UserPlus size={12} strokeWidth={2.5} /> เช็คอิน
+                      <UserPlus size={15} strokeWidth={2.5} /> เช็คอิน
                     </button>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
                   <button onClick={(e) => { e.stopPropagation(); setProfileId(member.id); }}
-                    className="flex items-center gap-1 text-xs font-bold text-primary bg-primary/10 hover:bg-primary/20 px-2.5 py-1 rounded-full transition-colors">
+                    className="flex items-center gap-1 text-xs font-bold text-primary bg-primary/10 hover:bg-primary/20 px-3 py-2.5 rounded-xl whitespace-nowrap transition-colors">
                     <UserRound size={12} /> โปรไฟล์
                   </button>
                   {member.balance > 0 && (
@@ -281,14 +292,14 @@ export function MembersTab({
                   )}
                   {confirmDelete === member.id ? (
                     <div className="flex gap-1">
-                      <button onClick={() => { onRemove(member.id); setConfirmDelete(null); }}
-                        className="text-xs bg-error text-white px-2.5 py-1 rounded-lg font-bold">ลบ</button>
-                      <button onClick={() => setConfirmDelete(null)}
-                        className="text-xs bg-on-surface/10 px-2.5 py-1 rounded-lg font-bold">ยกเลิก</button>
+                      <button onClick={(e) => { e.stopPropagation(); onRemove(member.id); setConfirmDelete(null); }}
+                        className="text-xs bg-error text-white px-3 py-2.5 rounded-lg font-bold">ลบ</button>
+                      <button onClick={(e) => { e.stopPropagation(); setConfirmDelete(null); }}
+                        className="text-xs bg-on-surface/10 px-3 py-2.5 rounded-lg font-bold">ยกเลิก</button>
                     </div>
                   ) : (
-                    <button onClick={() => setConfirmDelete(member.id)}
-                      className="opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 text-on-surface/30 hover:text-error transition-all">
+                    <button onClick={(e) => { e.stopPropagation(); setConfirmDelete(member.id); }} aria-label={`ลบ ${member.name}`}
+                      className="p-3 -m-1 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 text-on-surface/30 hover:text-error transition-all">
                       <Trash2 size={16} />
                     </button>
                   )}
@@ -334,7 +345,7 @@ export function MembersTab({
             initial={{ y: 100, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 100, opacity: 0 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[200] w-[90%] max-w-2xl bg-on-surface text-white rounded-[2rem] p-4 shadow-2xl flex flex-wrap items-center justify-between gap-4"
+            className="fixed bottom-28 md:bottom-6 left-1/2 -translate-x-1/2 z-[200] w-[90%] max-w-2xl bg-on-surface text-white rounded-[2rem] p-4 shadow-2xl flex flex-wrap items-center justify-between gap-4"
           >
             <div className="flex items-center gap-4 px-2">
               <div className="flex -space-x-2">

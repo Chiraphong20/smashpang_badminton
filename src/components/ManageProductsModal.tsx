@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { X, Plus, Trash2, Check, Pencil, Upload, Link, Image } from 'lucide-react';
+import { X, Plus, Trash2, Check, Pencil, Upload, Link, Image, Smile } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Snack } from '../types';
 import { useModalHotkeys } from '../hooks/useModalHotkeys';
@@ -52,10 +52,10 @@ function ImageInput({
               tab === t ? 'bg-white shadow text-primary' : 'text-on-surface/40 hover:text-on-surface/70'
             }`}
           >
-            {t === 'emoji' && <span>😊</span>}
+            {t === 'emoji' && <Smile size={10} />}
             {t === 'url' && <Link size={10} />}
             {t === 'upload' && <Upload size={10} />}
-            {t === 'emoji' ? 'Emoji' : t === 'url' ? 'URL' : 'อัปโหลด'}
+            {t === 'emoji' ? 'อีโมจิ' : t === 'url' ? 'URL' : 'อัปโหลด'}
           </button>
         ))}
       </div>
@@ -189,7 +189,7 @@ export function ManageProductsModal({ open, onClose, snacks, onSave }: Props) {
             {/* Header */}
             <div className="flex items-center justify-between mb-6 shrink-0">
               <h2 className="font-headline font-black text-2xl tracking-tighter">จัดการสินค้า</h2>
-              <button onClick={onClose} className="p-2 hover:bg-background rounded-full transition-colors">
+              <button onClick={onClose} aria-label="ปิด" className="p-2 hover:bg-background rounded-full transition-colors">
                 <X size={22} />
               </button>
             </div>

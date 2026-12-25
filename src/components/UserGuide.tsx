@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Laptop, Mail, MessageCircle, Phone, Play, Smartphone, Tablet, Facebook, Instagram, Music2 } from 'lucide-react';
+import { Ico } from './Ico';
+import { ChevronDown, ChevronLeft, ChevronRight, Laptop, Mail, MessageCircle, Phone, Play, Smartphone, Tablet, Facebook, Instagram, Music2, Lightbulb } from 'lucide-react';
 import { CONTACT, hasContact } from '../lib/contact';
 import { cn } from '../lib/utils';
 
@@ -132,7 +133,7 @@ export function UserGuide() {
                       <span className="block mt-2 space-y-2">
                         <span className="block text-sm text-gray-600 leading-relaxed">{s.body}</span>
                         <span className="block space-y-1">
-                          {s.tips.map(t => <span key={t} className="block text-xs font-bold text-primary/80">💡 {t}</span>)}
+                          {s.tips.map(t => <span key={t} className="block text-xs font-bold text-primary/80"><Ico i={Lightbulb} /> {t}</span>)}
                         </span>
                       </span>
                     )}

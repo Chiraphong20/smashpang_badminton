@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { MonitorDown } from 'lucide-react';
+import { MonitorDown, Share } from 'lucide-react';
+import { Ico } from './Ico';
 import { cn } from '../lib/utils';
 import { useInstall } from '../lib/pwa';
 
@@ -23,7 +24,7 @@ export function InstallApp({ variant = 'light', collapsed = false, always = fals
       {hint && !canInstall && (
         <p className={cn('mt-2 text-xs font-semibold leading-relaxed px-2', dark ? 'text-white/60' : 'text-gray-500')}>
           {ios
-            ? <>บน iPhone/iPad: แตะปุ่มแชร์ <b>⎋</b> ในเบราว์เซอร์ Safari แล้วเลือก “เพิ่มลงในหน้าจอโฮม”</>
+            ? <>บน iPhone/iPad: แตะปุ่มแชร์ <Ico i={Share} /> ในเบราว์เซอร์ Safari แล้วเลือก “เพิ่มลงในหน้าจอโฮม”</>
             : <>บน Android/คอม: เปิดด้วย Chrome หรือ Edge แล้วกดเมนู <b>⋮</b> → “ติดตั้งแอป” หรือ “เพิ่มลงในหน้าจอหลัก” (ถ้าเปิดจากแอป LINE/Facebook ให้กด “เปิดในเบราว์เซอร์” ก่อน)</>}
         </p>
       )}

@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { History, Share2, Check, ImageDown } from 'lucide-react';
+import { Ico } from './Ico';
+import { ShuttleIcon } from './ShuttleIcon';
+import { History, Share2, Check, ImageDown, QrCode } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { appHostLabel, copyText, downloadElementPng, formatBillText } from '../lib/share';
@@ -81,7 +83,7 @@ export function FinanceTab({ groupName, promptPay, members, paymentHistory, onMa
             {pendingMembers.length === 0 ? (
               <div className="text-center py-20 bg-white/60 rounded-3xl border-2 border-dashed border-on-surface/10">
                 <Check size={40} className="mx-auto text-tertiary mb-3" />
-                <p className="font-bold text-on-surface/40">ทุกคนชำระแล้ว! 🎉</p>
+                <p className="font-bold text-on-surface/40">ทุกคนชำระแล้ว</p>
               </div>
             ) : (
               <>
@@ -109,7 +111,7 @@ export function FinanceTab({ groupName, promptPay, members, paymentHistory, onMa
                 {/* Share bill to LINE (text + PNG card) */}
                 <div ref={cardRef} className="rounded-3xl p-5 space-y-3 border border-sky-200/80" style={{ background: 'linear-gradient(160deg,#eaf3ff,#ffffff 60%,#ecfdf5)' }}>
                   <div className="flex items-center justify-between text-xs font-black text-primary/70">
-                    <span>🏸 SMASHPANG{groupName ? ` · ${groupName}` : ''}</span>
+                    <span><Ico i={ShuttleIcon} /> SMASHPANG{groupName ? ` · ${groupName}` : ''}</span>
                     <span>{format(new Date(), 'dd/MM/yyyy HH:mm')}</span>
                   </div>
                   <div className="flex items-baseline justify-between">
@@ -117,7 +119,7 @@ export function FinanceTab({ groupName, promptPay, members, paymentHistory, onMa
                     <span className="font-headline font-black text-2xl text-error">฿{totalPending.toLocaleString()}</span>
                   </div>
                   {promptPay?.id && (
-                    <p className="text-xs font-bold text-on-surface/60">📱 พร้อมเพย์: {promptPay.id}{promptPay.name ? ` (${promptPay.name})` : ''}</p>
+                    <p className="text-xs font-bold text-on-surface/60"><Ico i={QrCode} /> พร้อมเพย์: {promptPay.id}{promptPay.name ? ` (${promptPay.name})` : ''}</p>
                   )}
                   <p className="text-[11px] font-bold text-primary/50 text-right">{appHostLabel()}</p>
                 </div>

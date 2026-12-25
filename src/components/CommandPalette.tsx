@@ -4,7 +4,7 @@ import { cn } from '../lib/utils';
 
 export interface Command { id: string; label: string; group: string; hint?: string; keywords?: string; run: () => void }
 
-// ปุ่มลัด Ctrl+K / ⌘K — พิมพ์ค้นหาคำสั่ง (ไปหน้าต่างๆ, เปิด Wallet, Hall of Fame, เปลี่ยนธีม ฯลฯ) แล้วกด Enter
+// ปุ่มลัด Ctrl+K / ⌘K — พิมพ์ค้นหาคำสั่ง (ไปหน้าต่างๆ, เปิดค้างชำระ, Hall of Fame, เปลี่ยนธีม ฯลฯ) แล้วกด Enter
 export function CommandPalette({ commands, onClose }: { commands: Command[]; onClose: () => void }) {
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
@@ -32,7 +32,7 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
       <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()} role="dialog" aria-label="ค้นหาคำสั่ง">
         <div className="flex items-center gap-3 px-4 py-3 border-b border-primary/10">
           <Search size={18} className="text-primary/50 shrink-0" />
-          <input autoFocus value={q} onChange={e => setQ(e.target.value)} onKeyDown={onKey} placeholder="พิมพ์คำสั่ง เช่น wallet, สถิติ, ธีม…"
+          <input autoFocus value={q} onChange={e => setQ(e.target.value)} onKeyDown={onKey} placeholder="พิมพ์คำสั่ง เช่น ค้างชำระ, สถิติ, ธีม…"
             className="flex-1 bg-transparent font-bold text-on-surface placeholder:text-on-surface/30 focus:outline-none" />
           <kbd className="hidden sm:block text-[10px] font-black text-on-surface/40 border border-on-surface/15 rounded px-1.5 py-0.5">Esc</kbd>
         </div>

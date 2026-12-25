@@ -1,14 +1,16 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { SwitchRow } from './SettingsUI';
 import { format } from 'date-fns';
 import { userApi, getUserToken, setUserToken, clearUserToken, enterGroupAsOwner, groupUrl } from '../lib/api';
+import { ACTIVITY, ActivityBadge, ActivityLevel, GroupActivity, GroupActivityModal, activityLevel, ago } from './GroupActivity';
 import { SocialScheduler } from './SocialScheduler';
 
 interface AUser { id: string; email: string | null; username: string | null; displayName: string; role: string; status: string; groupCount: number; createdAt: number; planId: string | null; planExpiresAt: number | null; sessionsThisMonth: number }
-interface APlan { id: string; name: string; price: string; isDefault: boolean; maxPlayers: number | null; maxSessionsMonth: number | null; maxGroups: number | null; modes: string[]; features: { listing: boolean; queueScreen: boolean; signup: boolean; promptPay: boolean; history: boolean; products: boolean; wallet: boolean; hallOfFame: boolean; themes: boolean }; userCount: number }
+interface APlan { id: string; name: string; price: string; isDefault: boolean; maxPlayers: number | null; maxSessionsMonth: number | null; maxGroups: number | null; modes: string[]; features: { listing: boolean; queueScreen: boolean; signup: boolean; promptPay: boolean; history: boolean; products: boolean; unpaid: boolean; hallOfFame: boolean; themes: boolean }; userCount: number }
 const MODE_OPTS: [string, string][] = [['perGame', 'นับเกม'], ['buffet', 'บุฟเฟต์'], ['split', 'หารเท่า'], ['fun', 'สุ่มเพื่อน']];
-const FEATURE_OPTS: [keyof APlan['features'], string][] = [['listing', 'ประกาศหาสมาชิก (หน้าหาก๊วน)'], ['queueScreen', 'หน้าคิวสาธารณะ / QR'], ['signup', 'ลงชื่อล่วงหน้า (ลิงก์ลงชื่อ)'], ['promptPay', 'พร้อมเพย์ QR เก็บเงิน'], ['history', 'ประวัติและสถิติ/รายงาน'], ['products', 'สินค้า (ขนม/เครื่องดื่ม)'], ['wallet', 'Wallet เครดิต / ค้างจ่าย (PayLater)'], ['hallOfFame', 'Hall of Fame (หอเกียรติยศ)'], ['themes', 'ธีมสี + ปุ่มลัด Ctrl+K']];
+const FEATURE_OPTS: [keyof APlan['features'], string][] = [['listing', 'ประกาศหาสมาชิก (หน้าหาก๊วน)'], ['queueScreen', 'หน้าคิวสาธารณะ / QR'], ['signup', 'ลงชื่อล่วงหน้า (ลิงก์ลงชื่อ)'], ['promptPay', 'พร้อมเพย์ QR เก็บเงิน'], ['history', 'ประวัติและสถิติ/รายงาน'], ['products', 'สินค้า (ขนม/เครื่องดื่ม)'], ['unpaid', 'ค้างชำระ (ดูคนที่ยังไม่ได้ชำระเงิน)'], ['hallOfFame', 'Hall of Fame (หอเกียรติยศ)'], ['themes', 'ธีมสี + ปุ่มลัด Ctrl+K']];
 const limitText = (n: number | null) => (n == null ? 'ไม่จำกัด' : String(n));
-interface AGroup { id: string; name: string; status: string; createdAt: number; ownerName: string | null; ownerEmail: string | null; featureOverrides: Partial<Record<keyof APlan['features'], boolean>> }
+interface AGroup { activity: GroupActivity; id: string; name: string; status: string; createdAt: number; ownerName: string | null; ownerEmail: string | null; featureOverrides: Partial<Record<keyof APlan['features'], boolean>> }
 interface Overview { users: number; pendingUsers: number; suspendedUsers: number; groups: number; suspendedGroups: number }
 
 const STATUS_LABEL: Record<string, string> = { active: 'ใช้งาน', pending: 'รอยืนยัน', suspended: 'ระงับ' };
@@ -22,6 +24,8 @@ export function AdminPanel() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [users, setUsers] = useState<AUser[]>([]);
   const [groups, setGroups] = useState<AGroup[]>([]);
+  const [level, setLevel] = useState<ActivityLevel | 'all'>('all');
+  const [actGroup, setActGroup] = useState<AGroup | null>(null);
   const [denied, setDenied] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -38,6 +42,19 @@ export function AdminPanel() {
 
   useEffect(() => { if (getUserToken()) load(); else setDenied(true); }, [load]);
 
+  // สถานะออนไลน์ต้องสด: รีเฟรชรายชื่อก๊วนทุก 1 นาทีระหว่างเปิดแท็บก๊วนอยู่
+  useEffect(() => {
+    if (tab !== 'groups' || denied) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') userApi<AGroup[]>('/admin/groups').then(g => { if (g.ok) setGroups(g.data); }).catch(() => {});
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [tab, denied]);
+
+  const levelOf = new Map<string, ActivityLevel>(groups.map(g => [g.id, activityLevel(g.activity)]));
+  const shownGroups = groups.filter(g => level === 'all' || levelOf.get(g.id) === level)
+    .sort((a, b) => (b.activity.lastUsedAt || 0) - (a.activity.lastUsedAt || 0));
+
   const act = async (path: string, method: string, body?: unknown, confirmText?: string) => {
     if (confirmText && !confirm(confirmText)) return;
     const r = await userApi(path, method, body);
@@ -51,7 +68,7 @@ export function AdminPanel() {
   }
 
   const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-background hover:bg-on-surface/10';
-  const badge = (s: string) => <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${STATUS_COLOR[s] || ''}`}>{STATUS_LABEL[s] || s}</span>;
+  const badge = (s: string) => <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${STATUS_COLOR[s] || ''}`}>{STATUS_LABEL[s] || s}</span>;
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
@@ -129,22 +146,40 @@ export function AdminPanel() {
             </div>
           </div>
         ) : (
+        <>
+        {tab === 'groups' && (
+          <div className="flex flex-wrap gap-2">
+            {(['all', 'online', 'active', 'quiet', 'idle', 'never'] as const).map(k => {
+              const n = k === 'all' ? groups.length : groups.filter(g => levelOf.get(g.id) === k).length;
+              return (
+                <button key={k} onClick={() => setLevel(k)} title={k === 'all' ? undefined : ACTIVITY[k].hint} aria-pressed={level === k}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border ${level === k ? 'bg-primary text-white border-primary' : 'bg-white border-on-surface/5 text-on-surface/70'}`}>
+                  {k !== 'all' && <span className={`w-2 h-2 rounded-full ${ACTIVITY[k].dot}`} />}
+                  {k === 'all' ? 'ทั้งหมด' : ACTIVITY[k].label} {n}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="bg-white rounded-3xl shadow-sm border border-on-surface/5 overflow-x-auto">
           {tab === 'groups' ? (
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs text-on-surface/40 border-b border-on-surface/5">
-                <th className="p-3">ก๊วน</th><th className="p-3">เจ้าของ</th><th className="p-3">สถานะ</th><th className="p-3">สร้างเมื่อ</th><th className="p-3">จัดการ</th>
+                <th className="p-3">ก๊วน</th><th className="p-3">การใช้งาน</th><th className="p-3">30 วันล่าสุด</th><th className="p-3">เจ้าของ</th><th className="p-3 whitespace-nowrap">สถานะบัญชี</th><th className="p-3">สร้างเมื่อ</th><th className="p-3">จัดการ</th>
               </tr></thead>
               <tbody>
-                {groups.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-on-surface/30">ยังไม่มีก๊วน</td></tr>}
-                {groups.map(g => (
+                {shownGroups.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-on-surface/50">{groups.length === 0 ? 'ยังไม่มีก๊วน' : 'ไม่มีก๊วนในกลุ่มนี้'}</td></tr>}
+                {shownGroups.map(g => (
                   <tr key={g.id} className="border-b border-on-surface/5 last:border-0 align-top">
                     <td className="p-3"><p className="font-bold">{g.name}</p><p className="text-xs text-on-surface/40">{g.id}</p></td>
+                    <td className="p-3 whitespace-nowrap space-y-1"><ActivityBadge level={levelOf.get(g.id)!} /><p className="text-xs text-on-surface/50">{g.activity.lastUsedAt ? `ใช้ล่าสุด ${ago(g.activity.lastUsedAt)}` : '—'}</p></td>
+                    <td className="p-3 whitespace-nowrap"><p className="font-bold">จัด {g.activity.sessions30d} ครั้ง</p><p className="text-xs text-on-surface/50">{g.activity.games30d} เกม · สมาชิก {g.activity.memberCount} คน</p></td>
                     <td className="p-3"><p>{g.ownerName || '— ไม่มีเจ้าของ —'}</p><p className="text-xs text-on-surface/40">{g.ownerEmail}</p></td>
                     <td className="p-3">{badge(g.status)}</td>
                     <td className="p-3 text-xs">{format(g.createdAt, 'dd/MM/yyyy')}</td>
-                    <td className="p-3"><div className="flex flex-wrap gap-1.5">
+                    <td className="p-3 min-w-[17rem]"><div className="flex flex-wrap gap-1.5">
                       <button className={btn} onClick={async () => { if (await enterGroupAsOwner(g.id)) location.href = groupUrl(g.id); }}>เข้าก๊วน</button>
+                      <button className={btn} onClick={() => setActGroup(g)}>ความเคลื่อนไหว</button>
                       <button className={btn} onClick={() => setFeatGroup(g)}>ฟังก์ชัน{Object.keys(g.featureOverrides || {}).length ? ` (${Object.keys(g.featureOverrides).length})` : ''}</button>
                       <button className={btn} onClick={() => { const n = prompt('ชื่อก๊วนใหม่', g.name); if (n && n.trim()) act(`/admin/groups/${g.id}`, 'PATCH', { name: n.trim() }); }}>เปลี่ยนชื่อ</button>
                       <button className={btn} onClick={() => act(`/admin/groups/${g.id}`, 'PATCH', { status: g.status === 'active' ? 'suspended' : 'active' })}>{g.status === 'active' ? 'ระงับ' : 'ปลดระงับ'}</button>
@@ -197,9 +232,11 @@ export function AdminPanel() {
             </table>
           )}
         </div>
+        </>
         )}
       </div>
 
+      {actGroup && <GroupActivityModal group={actGroup} onClose={() => setActGroup(null)} />}
       {featGroup && <GroupFeaturesModal group={featGroup} onClose={() => setFeatGroup(null)} onSave={async (ov) => { await act(`/admin/groups/${featGroup.id}`, 'PATCH', { featureOverrides: ov }); setFeatGroup(null); }} />}
       {editing && <PlanEditor plan={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSave={async (body) => { await act('/admin/plans', 'POST', body); setEditing(null); }} />}
     </div>
@@ -244,7 +281,7 @@ function PlanEditor({ plan, onClose, onSave }: { plan: APlan | null; onClose: ()
   const [maxSessions, setMaxSessions] = useState(plan?.maxSessionsMonth == null ? '' : String(plan.maxSessionsMonth));
   const [maxGroups, setMaxGroups] = useState(plan?.maxGroups == null ? '' : String(plan.maxGroups));
   const [modes, setModes] = useState<string[]>(plan?.modes ?? MODE_OPTS.map(o => o[0]));
-  const [features, setFeatures] = useState(plan?.features ?? { listing: true, queueScreen: true, signup: true, promptPay: true, history: true, products: true, wallet: true, hallOfFame: true, themes: true });
+  const [features, setFeatures] = useState(plan?.features ?? { listing: true, queueScreen: true, signup: true, promptPay: true, history: true, products: true, unpaid: true, hallOfFame: true, themes: true });
   const field = 'w-full px-3 py-2.5 bg-background rounded-xl font-bold text-sm focus:outline-none focus:ring-2 focus:ring-primary/30';
   const toggleMode = (m: string) => setModes(v => (v.includes(m) ? v.filter(x => x !== m) : [...v, m]));
   const save = () => {
@@ -274,7 +311,7 @@ function PlanEditor({ plan, onClose, onSave }: { plan: APlan | null; onClose: ()
         <div className="space-y-2">
           <p className="text-xs font-bold text-on-surface/50">ฟีเจอร์ที่เปิดให้</p>
           {FEATURE_OPTS.map(([k, l]) => (
-            <label key={k} className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="w-4 h-4 accent-primary" checked={features[k]} onChange={e => setFeatures(f => ({ ...f, [k]: e.target.checked }))} /> {l}</label>
+            <SwitchRow key={k} title={l} checked={features[k]} onChange={v => setFeatures(f => ({ ...f, [k]: v }))} />
           ))}
         </div>
         <div className="flex gap-3 pt-1">

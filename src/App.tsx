@@ -1,8 +1,9 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Users, LayoutDashboard, Trophy, Banknote, UserPlus, Search, ShoppingCart, History, FileText, ChevronLeft, ChevronRight, Menu, Settings, BarChart3, LogOut, Wallet as WalletIcon, Award, Palette, Command as CommandIcon, Headset } from 'lucide-react';
+import { Ico, ModeIcon } from './components/Ico';
+import { Users, LayoutDashboard, Trophy, Banknote, UserPlus, Search, ShoppingCart, History, FileText, ChevronLeft, ChevronRight, Menu, Settings, BarChart3, LogOut, Clock as ClockIcon, Award, Palette, Command as CommandIcon, Headset, X, ListStart, TriangleAlert } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from './lib/utils';
-import { Member, Court, Rank, RANKS, RANK_COLORS, Snack, PaymentRecord, GameRecord, SessionRecord, CourtQueueSlot, QueuePlayer, SessionMode, ModeConfig, DEFAULT_MODE_CONFIG, PlayerProfile, WalletState } from './types';
+import { Member, Court, Rank, RANKS, RANK_COLORS, Snack, PaymentRecord, GameRecord, SessionRecord, CourtQueueSlot, QueuePlayer, SessionMode, ModeConfig, DEFAULT_MODE_CONFIG, PlayerProfile } from './types';
 import { format } from 'date-fns';
 import confetti from 'canvas-confetti';
 
@@ -11,12 +12,12 @@ import { GroupGate } from './components/GroupGate';
 import { FindGroups } from './components/FindGroups';
 import { LegalPage, LEGAL_KEYS } from './components/LegalPage';
 import { ContactModal } from './components/ContactModal';
-import { WalletModal } from './components/WalletModal';
+import { UnpaidModal } from './components/UnpaidModal';
 import { HallOfFame } from './components/HallOfFame';
 import { CommandPalette, Command } from './components/CommandPalette';
 import { ThemePicker } from './components/ThemePicker';
 import { THEMES, getTheme, applyTheme, setTheme } from './lib/themes';
-import { addWalletEntry, walletBalance, walletTotals } from './lib/wallet';
+import { computeUnpaid, bakeSettled } from './lib/unpaid';
 import { contactLink } from './lib/contact';
 import { Landing } from './components/Landing';
 import { apiFetch, apiJson, getUserToken, userApi, Me, getGroupId, getToken, clearToken, clearUserToken, isQueueMode, isSignupMode, fetchGroupInfo, rememberGroup, groupUrl, formatSlot, ListingSlot, fetchPlan, PlanInfo, getGroupRole, consumeLoginHash } from './lib/api';
@@ -181,9 +182,9 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
   const [playerProfiles, setPlayerProfiles] = useState<Record<string, PlayerProfile>>({});
   // บัญชีพร้อมเพย์รับเงิน (ใช้สร้าง QR พร้อมยอดในหน้าเก็บเงิน)
   const [promptPay, setPromptPay] = useState<{ id: string; name: string }>({ id: '', name: '' });
-  // Wallet: เครดิต/ค้างจ่ายต่อผู้เล่น (เก็บในข้อมูลก๊วน ข้ามวันได้)
-  const [wallet, setWallet] = useState<WalletState>({});
-  const [showWallet, setShowWallet] = useState(false);
+  // ค้างชำระ: รายการวันก่อนหน้าที่กด "ชำระแล้ว" (คีย์ sessionId:memberId) — ซ่อนออกจากรายการค้าง
+  const [settledUnpaid, setSettledUnpaid] = useState<string[]>([]);
+  const [showUnpaid, setShowUnpaid] = useState(false);
   const [showHof, setShowHof] = useState(false);
   const [showPalette, setShowPalette] = useState(false);
   const [showTheme, setShowTheme] = useState(false);
@@ -224,18 +225,28 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
     return () => { delete document.documentElement.dataset.mode; };
   }, [activeMode]);
 
+  // โหลดข้อมูลจากเซิร์ฟเวอร์เสร็จหรือยัง — ก่อนเสร็จห้ามบันทึก/เทียบเวอร์ชัน (เน็ตช้าเคยทำให้ขึ้นเตือน "มีการแก้จากอีกเครื่อง" ผิดๆ)
+  const loadedRef = useRef(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+
   // Sync to API on startup
   useEffect(() => {
     (async () => {
       try {
         setIsSyncing(true);
-        const [stateRes, masterRes] = await Promise.all([
-          apiFetch('/state').catch(() => null),
+        // เน็ตสะดุดตอนเปิดแอป: ลองใหม่ได้ 3 ครั้ง ถ้ายังไม่ได้ให้หยุดและแจ้ง (ห้ามใช้งานต่อด้วยข้อมูลว่าง)
+        const fetchState = async (): Promise<any> => {
+          for (let i = 0; i < 3; i++) {
+            if (i > 0) await new Promise(r => setTimeout(r, 1500 * i));
+            try { const res = await apiFetch('/state'); if (res.ok) return await res.json(); } catch { /* ลองใหม่ */ }
+          }
+          return null;
+        };
+        const [loadedState, masterRes] = await Promise.all([
+          fetchState(),
           apiFetch('/master').catch(() => null)
         ]);
-
-        let loadedState: any = null;
-        if (stateRes && stateRes.ok) loadedState = await stateRes.json();
+        if (!loadedState) { setLoadFailed(true); return; }
         if (typeof loadedState?._version === 'number') stateVersionRef.current = loadedState._version;
 
         let loadedMaster: any = null;
@@ -283,10 +294,12 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
         setRankMemory(combinedRankMemory);
         if (loadedState?.playerProfiles) setPlayerProfiles(loadedState.playerProfiles);
         if (loadedState?.promptPay) setPromptPay({ id: '', name: '', ...loadedState.promptPay });
-        if (loadedState?.wallet && typeof loadedState.wallet === 'object') setWallet(loadedState.wallet);
+        if (Array.isArray(loadedState?.settledUnpaid)) setSettledUnpaid(loadedState.settledUnpaid);
+        loadedRef.current = true;
 
       } catch (err) {
         console.error('Failed to load initial data from DB:', err);
+        setLoadFailed(true);
       } finally {
         setIsSyncing(false);
         // Add a slight artificial delay for the premium feel
@@ -300,9 +313,9 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
   useEffect(() => {
     autoSaveStateRef.current = {
       members, courts, gameHistory, paymentHistory, sessionHistory,
-      rankMemory, courtFeePerPerson, shuttlePrice, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, wallet
+      rankMemory, courtFeePerPerson, shuttlePrice, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, settledUnpaid
     };
-  }, [members, courts, gameHistory, paymentHistory, sessionHistory, rankMemory, courtFeePerPerson, shuttlePrice, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, wallet]);
+  }, [members, courts, gameHistory, paymentHistory, sessionHistory, rankMemory, courtFeePerPerson, shuttlePrice, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, settledUnpaid]);
 
   // เวอร์ชันล่าสุดของข้อมูลที่เครื่องนี้รู้จัก (จาก DB) — ใช้กันเครื่อง/แท็บเก่า
   // save ทับข้อมูลใหม่แบบเงียบๆ (root cause ของเคสข้อมูลวันที่ 15/08 หาย)
@@ -326,7 +339,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
     return run;
   };
   const doPostState = async (body: Record<string, unknown>) => {
-    if (staleRef.current) return; // ข้อมูลเครื่องนี้เก่ากว่าเซิร์ฟเวอร์อยู่ — รอผู้ใช้เลือกก่อน ไม่บันทึกทับ
+    if (!loadedRef.current || staleRef.current) return; // ข้อมูลเครื่องนี้เก่ากว่าเซิร์ฟเวอร์อยู่ — รอผู้ใช้เลือกก่อน ไม่บันทึกทับ
     try {
       const res = await apiJson('/state', { ...body, _version: stateVersionRef.current });
       if (res.status === 409) {
@@ -376,7 +389,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
         if (!res.ok) return;
         const data = await res.json();
         // กำลังบันทึกอยู่ (ตัวเลขเวอร์ชันยังไม่ทันอัปเดต) ห้ามนับว่าเป็นการแก้จากที่อื่น
-        if (inFlightRef.current > 0 || staleRef.current) return;
+        if (!loadedRef.current || inFlightRef.current > 0 || staleRef.current) return;
         if (typeof data._version === 'number' && data._version !== stateVersionRef.current) {
           console.warn('⚠️ ข้อมูลในเครื่องนี้เก่ากว่าเซิร์ฟเวอร์ (มีการอัปเดตจากที่อื่น)');
           markStale(data._version);
@@ -390,6 +403,15 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', checkFreshness);
     };
+  }, []);
+
+  // บอกเซิร์ฟเวอร์ว่ามีคนเปิดแอปอยู่ (แอดมินระบบใช้ดูว่าก๊วนไหนยังใช้งาน) — ส่งเฉพาะตอนที่หน้าจอเปิดอยู่จริง
+  useEffect(() => {
+    const ping = () => { if (document.visibilityState === 'visible') apiFetch('/ping', { method: 'POST' }).catch(() => {}); };
+    ping();
+    const t = setInterval(ping, 60_000);
+    document.addEventListener('visibilitychange', ping);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', ping); };
   }, []);
 
   // Debounced save EVERYTHING to Database
@@ -414,15 +436,16 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
         modeConfig,
         playerProfiles,
         promptPay,
-        wallet
+        settledUnpaid
       });
     }, 2000);
     return () => clearTimeout(handler);
-  }, [members, courts, gameHistory, paymentHistory, sessionHistory, courtFeePerPerson, shuttlePrice, rankMemory, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, wallet]);
+  }, [members, courts, gameHistory, paymentHistory, sessionHistory, courtFeePerPerson, shuttlePrice, rankMemory, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, settledUnpaid]);
 
   // Debounced save MASTER DATA (Permanent members & Settings) to MySQL
   useEffect(() => {
     const handler = setTimeout(async () => {
+      if (!loadedRef.current || staleRef.current) return;
       try {
         await apiJson('/master', {
           members: members,
@@ -517,6 +540,9 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
 
   const clearBoard = () => {
     if (!confirm('ยืนยัน "ล้างกระดาน" หรือไม่? \n(ลบรายการทั้งหมดของวันนี้ทิ้งโดยไม่บันทึกประวัติ)')) return;
+    // เงินที่รับจากยอดค้างเก่าถูกล้างไปด้วย → คืนรายการนั้นกลับเป็นค้างชำระ
+    const undone = new Set(paymentHistory.flatMap(p => p.settles || []));
+    if (undone.size > 0) setSettledUnpaid(prev => prev.filter(k => !undone.has(k)));
     setGameHistory([]);
     setPaymentHistory([]);
     setCourts(INITIAL_COURTS);
@@ -683,6 +709,16 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
       : m));
   };
 
+  // ยกเลิกเช็คอิน (กดผิด) — เฉพาะคนที่ยังไม่มีเกม ไม่มียอด และไม่ได้อยู่ในคิวคอร์ทไหน
+  const checkOutMember = (memberId: string) => {
+    const m = members.find(x => x.id === memberId);
+    if (!m || m.status !== 'waiting' || m.gamesPlayed > 0 || m.balance > 0) return;
+    if (Object.values(courtQueues).some(q => q.some(s => [...s.teamA, ...s.teamB].some(p => p?.memberId === memberId)))) {
+      alert(`${m.name} อยู่ในคิวคอร์ท เอาออกจากคิวก่อนแล้วค่อยยกเลิกเช็คอิน`); return;
+    }
+    setMembers(prev => prev.map(x => x.id === memberId ? { ...x, status: 'resting' } : x));
+  };
+
   const removeFromSession = (memberId: string) => {
     if (!confirm('ยืนยันการลบรายชื่อออกจากเซสชันวันนี้?')) return;
     setCourts(prev => prev.map(c => ({ ...c, players: c.players.map(p => p === memberId ? null : p) })));
@@ -714,6 +750,12 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
           gameHistory: data.gameHistory || [],
           paymentHistory: data.paymentHistory || []
         };
+        // ประวัติที่ดึงมาใช้รหัสใหม่ → ย้ายสถานะ "ชำระแล้ว" ตามไปด้วย
+        const oldIds = sessionHistory.filter(s => format(s.date, 'yyyy-MM-dd') === date).map(s => s.id);
+        setSettledUnpaid(prev => [...new Set(prev.map(k => {
+          const old = oldIds.find(id => k.startsWith(id + ':'));
+          return old ? session.id + k.slice(old.length) : k;
+        }))]);
         setSessionHistory(prev => {
           const filtered = prev.filter(s => format(s.date, 'yyyy-MM-dd') !== date);
           return [session, ...filtered];
@@ -760,7 +802,8 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
   };
 
   const saveSession = (): SessionRecord | null => {
-    if (gameHistory.length === 0 && paymentHistory.length === 0) return null;
+    // มีคนค้างจ่าย (เช่น ซื้อน้ำแต่ยังไม่ได้ตี) ก็ต้องเก็บประวัติ ไม่งั้นยอดค้างหาย
+    if (gameHistory.length === 0 && paymentHistory.length === 0 && !members.some(m => m.balance > 0)) return null;
     // ใช้ sessionStartDate แทน Date.now() เพื่อแก้ปัญหาเลยเที่ยงคืน
     const session: SessionRecord = {
       id: Math.random().toString(36).substr(2, 9),
@@ -775,9 +818,37 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
     return session;
   };
 
-  const factoryReset = () => {
-    if (!confirm('!!! คำเตือน !!! คุณแน่ใจหรือไม่ว่าต้องการล้างข้อมูลทั้งหมด? ข้อมูลสมาชิกและประวัติทั้งหมดจะหายไป')) return;
-    location.reload();
+  // ลบข้อมูลทั้งหมดในก๊วน — หน้าตั้งค่าให้พิมพ์ชื่อก๊วนยืนยันก่อนเรียก · คืน false ถ้าลบไม่สำเร็จ
+  const factoryReset = async (): Promise<boolean> => {
+    staleRef.current = true; // หยุดบันทึกอัตโนมัติ ไม่ให้ข้อมูลเดิมถูกเขียนกลับ
+    try {
+      await saveChainRef.current;
+      const res = await apiJson('/factory-reset', { confirm: groupName });
+      if (res.ok) { location.reload(); return true; }
+    } catch { /* เชื่อมต่อไม่ได้ */ }
+    staleRef.current = false;
+    return false;
+  };
+
+  // รับเงินยอดค้างของวันก่อนหน้า: ปิดรายการค้าง + บันทึกเป็นรายรับของวันนี้ (วันที่ได้เงินจริง)
+  const settlePastDebt = (keys: string[]) => {
+    const fresh = keys.filter(k => !settledUnpaid.includes(k));
+    const records: PaymentRecord[] = [];
+    for (const p of unpaidPeople) {
+      const items = p.items.filter(i => !i.today && fresh.includes(i.key));
+      if (items.length === 0) continue;
+      const memberId = items[0].key.slice(items[0].key.indexOf(':') + 1);
+      records.push({
+        id: Math.random().toString(36).substr(2, 9),
+        memberId, memberName: p.name, memberRank: members.find(m => m.id === memberId)?.rank ?? '?',
+        amount: items.reduce((s, i) => s + i.amount, 0), timestamp: Date.now(), method: 'Cash',
+        note: `ชำระยอดค้างวันที่ ${items.map(i => format(i.date, 'dd/MM/yyyy')).join(', ')}`,
+        settles: items.map(i => i.key),
+      });
+    }
+    if (records.length === 0) return;
+    setPaymentHistory(prev => [...records, ...prev]);
+    setSettledUnpaid(prev => [...new Set([...prev, ...records.flatMap(r => r.settles!)])]);
   };
 
   // ออกจากระบบทั้งบัญชี: ล้างทั้งโทเคนก๊วนและโทเคนเจ้าของก๊วน แล้วกลับหน้าแรก
@@ -1458,7 +1529,10 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
   };
 
   const bulkCheckIn = (memberIds: string[]) => {
-    setMembers(prev => prev.map(m => memberIds.includes(m.id) ? { ...m, status: 'waiting', checkInTime: Date.now() } : m));
+    // เฉพาะคนที่ยังไม่เข้า — คนที่รอคิว/กำลังตีอยู่ ไม่แตะ
+    const ids = members.filter(m => memberIds.includes(m.id) && (m.status === 'resting' || m.status === 'paid')).map(m => m.id);
+    if (!canAddToday(members.filter(m => ids.includes(m.id) && !isTodayPlayer(m)).length)) return;
+    setMembers(prev => prev.map(m => ids.includes(m.id) ? { ...m, status: 'waiting', checkInTime: Date.now() } : m));
   };
 
   const bulkRemove = (memberIds: string[]) => {
@@ -1485,13 +1559,14 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
   };
 
   const mergeMembers = async (targetId: string, sourceIds: string[], finalName: string, finalRank: Rank): Promise<boolean> => {
+    const baked = bakeSettled(sessionHistory, settledUnpaid, [targetId, ...sourceIds]);
     const next = mergeMembersState({
       members,
       courts,
       courtQueues,
       gameHistory,
       paymentHistory,
-      sessionHistory,
+      sessionHistory: baked.sessionHistory,
       playerProfiles,
       rankMemory,
       modeConfig,
@@ -1518,6 +1593,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
     setGameHistory(next.gameHistory);
     setPaymentHistory(next.paymentHistory);
     setSessionHistory(next.sessionHistory);
+    setSettledUnpaid(baked.settled);
     setPlayerProfiles(next.playerProfiles);
     setRankMemory(next.rankMemory);
     setModeConfig(next.modeConfig);
@@ -1533,17 +1609,18 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
       playerProfiles: next.playerProfiles,
       rankMemory: next.rankMemory,
       modeConfig: next.modeConfig,
+      settledUnpaid: baked.settled,
     });
     return true;
   };
 
   const feat = plan?.plan.features;
   const productsOn = feat?.products !== false, promptPayOn = feat?.promptPay !== false, historyOn = feat?.history !== false, signupOn = feat?.signup !== false;
-  const walletOn = feat?.wallet !== false, hofOn = feat?.hallOfFame !== false, themesOn = feat?.themes !== false;
+  const unpaidOn = feat?.unpaid !== false, hofOn = feat?.hallOfFame !== false, themesOn = feat?.themes !== false;
   const adminContact = contactLink();
-  const walletTot = walletTotals(wallet);
+  const unpaidPeople = computeUnpaid(members, sessionHistory, settledUnpaid, sessionStartDate);
   const extraItems: { key: string; icon: any; label: string; badge: number; run: () => void }[] = [
-    walletOn && { key: 'wallet', icon: WalletIcon, label: 'Wallet & ค้างจ่าย', badge: walletTot.debtors || 0, run: () => setShowWallet(true) },
+    unpaidOn && { key: 'unpaid', icon: ClockIcon, label: 'ค้างชำระ', badge: unpaidPeople.length, run: () => setShowUnpaid(true) },
     hofOn && historyOn && { key: 'hof', icon: Award, label: 'Hall of Fame', badge: 0, run: () => setShowHof(true) },
     themesOn && { key: 'theme', icon: Palette, label: 'ธีมสี', badge: 0, run: () => setShowTheme(true) },
     themesOn && { key: 'cmd', icon: CommandIcon, label: 'ค้นหาคำสั่ง (Ctrl+K)', badge: 0, run: () => setShowPalette(true) },
@@ -1560,36 +1637,6 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
     return () => window.removeEventListener('keydown', onKey);
   }, [themesOn]);
 
-  // ค้างไว้ก่อน (PayLater): ปิดยอดของคนที่เลือกวันนี้ แล้วบันทึกยอดค้างไว้ใน Wallet
-  const payLater = (memberId: string, otherIds: string[]) => {
-    const ids = [memberId, ...otherIds];
-    const targets = members.filter(m => ids.includes(m.id) && m.balance > 0);
-    if (targets.length === 0) return;
-    const dateTxt = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
-    setWallet(prev => targets.reduce((w, m) => addWalletEntry(w, m.name, 'debt', -m.balance, `ค้างจ่าย ${dateTxt} · ${m.gamesPlayed} เกม`,
-      { court: m.courtBalance, shuttle: m.shuttleBalance, snack: m.snackBalance, games: m.gamesPlayed }), prev));
-    const main = members.find(m => m.id === memberId);
-    const total = targets.reduce((n, m) => n + m.balance, 0);
-    if (main) {
-      setPaymentHistory(prev => [{
-        id: Math.random().toString(36).substr(2, 9), memberId, memberName: main.name, memberRank: main.rank, amount: 0,
-        timestamp: Date.now(), method: 'PayLater', note: `ค้างไว้ก่อน ฿${total.toLocaleString()}${targets.length > 1 ? ` (${targets.map(t => t.name).join(', ')})` : ''}`,
-      }, ...prev]);
-    }
-    setMembers(prev => prev.map(m => !ids.includes(m.id) || m.balance <= 0 ? m : ({
-      ...m, balance: 0, courtBalance: 0, shuttleBalance: 0, snackBalance: 0, snackHistory: [], shuttleCount: 0, paidCourtFee: true, status: 'paid',
-    })));
-  };
-  // หักเครดิตใน Wallet จ่ายบิล (เท่าที่มี) — ส่วนที่ไม่พอยังค้างให้รับเงินต่อ
-  const payWithCredit = (memberId: string, otherIds: string[]) => {
-    const main = members.find(m => m.id === memberId);
-    if (!main) return;
-    const total = [memberId, ...otherIds].reduce((n, id) => n + (members.find(m => m.id === id)?.balance ?? 0), 0);
-    const amount = Math.min(Math.max(0, walletBalance(wallet, main.name)), total);
-    if (amount <= 0) return;
-    processPayment(memberId, amount, 'Wallet', otherIds);
-    setWallet(prev => addWalletEntry(prev, main.name, 'spend', -amount, 'หักเครดิตจ่ายบิล'));
-  };
   const allTabs = [
     { id: 'dashboard', icon: LayoutDashboard, label: 'หน้าหลัก', hint: 'ดูยอดเงินและคนที่มาตีวันนี้' },
     { id: 'courts', icon: Trophy, label: 'จัดคอร์ท', hint: 'จัดคนลงสนาม เริ่ม/จบเกม' },
@@ -1599,18 +1646,45 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
     { id: 'settings', icon: Settings, label: 'ตั้งค่า', hint: 'ราคา ค่าสนาม ประกาศหาสมาชิก' },
   ];
   const tabs = allTabs.filter(t => historyOn || (t.id !== 'logs' && t.id !== 'stats'));
+  // มือถือ/แท็บเล็ต: แถบเมนูมีแค่ปุ่มที่ใช้ตอนจัดก๊วน ที่เหลืออยู่ในเมนู ☰
+  const mainTabs = ['dashboard', 'courts', 'members'].map(id => tabs.find(t => t.id === id)!);
+  const menuTabs = tabs.filter(t => !mainTabs.includes(t));
+  const inMenu = menuTabs.some(t => t.id === activeTab);
 
   return (
     <>
       <PhotoViewer />
+      {loadFailed && (
+        <div className="fixed inset-0 z-[1100] bg-background flex items-center justify-center p-6 text-center">
+          <div className="max-w-sm space-y-4">
+            <TriangleAlert size={40} className="mx-auto text-amber-500" />
+            <h2 className="font-headline font-black text-2xl text-on-surface">โหลดข้อมูลก๊วนไม่สำเร็จ</h2>
+            <p className="text-sm font-medium text-on-surface/60">อินเทอร์เน็ตอาจช้าหรือหลุด ข้อมูลของคุณยังอยู่ครบบนระบบ</p>
+            <button onClick={() => location.reload()} className="px-6 py-3 rounded-xl bg-primary text-white font-black">ลองใหม่</button>
+          </div>
+        </div>
+      )}
       {contactMe && <ContactModal me={contactMe} onClose={() => setContactMe(null)} />}
-      {showWallet && walletOn && <WalletModal wallet={wallet} todayNames={members.map(m => m.name)} onChange={setWallet} onClose={() => setShowWallet(false)} />}
+      {showUnpaid && unpaidOn && <UnpaidModal people={unpaidPeople} onSettle={settlePastDebt} onGoCollect={() => setActiveTab('dashboard')} onClose={() => setShowUnpaid(false)} />}
       {showHof && hofOn && <HallOfFame gameHistory={gameHistory} sessionHistory={sessionHistory} paymentHistory={paymentHistory} onClose={() => setShowHof(false)} />}
       {showTheme && themesOn && <ThemePicker onClose={() => setShowTheme(false)} />}
       {showMore && (
         <div className="fixed inset-0 z-[540] bg-black/50 flex items-end md:items-start md:justify-end md:p-4" onClick={() => setShowMore(false)}>
-          <div className="w-full md:w-80 bg-white rounded-t-3xl md:rounded-3xl p-4 pb-8 md:pb-4 space-y-1.5 shadow-2xl" onClick={e => e.stopPropagation()}>
-            <p className="px-2 pb-1 text-xs font-black text-on-surface/40">เมนูเพิ่มเติม</p>
+          <div className="w-full md:w-80 bg-white rounded-t-3xl md:rounded-3xl p-4 pb-8 md:pb-4 space-y-1 shadow-2xl max-h-[88vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-2 pb-1">
+              <p className="font-headline font-black text-lg">เมนู</p>
+              <button onClick={() => setShowMore(false)} aria-label="ปิดเมนู" className="w-10 h-10 -mr-2 rounded-full hover:bg-background flex items-center justify-center text-on-surface/50"><X size={20} /></button>
+            </div>
+            {[...menuTabs.map(t => ({ key: t.id, icon: t.icon, label: t.label, on: activeTab === t.id, run: () => setActiveTab(t.id as Tab) })),
+              { key: 'products', icon: ShoppingCart, label: 'จัดการสินค้า', on: false, run: () => setShowManageProducts(true) },
+              { key: 'import', icon: FileText, label: 'นำเข้ารายชื่อ', on: false, run: () => { setImportIsSession(false); setShowImport(true); } },
+            ].map(it => (
+              <button key={it.key} onClick={() => { setShowMore(false); it.run(); }} aria-current={it.on ? 'page' : undefined}
+                className={cn('w-full flex items-center gap-3 px-3 py-3 rounded-xl text-left font-bold', it.on ? 'bg-primary/10 text-primary' : 'text-on-surface hover:bg-background')}>
+                <it.icon size={20} className="text-primary shrink-0" /> {it.label}
+              </button>
+            ))}
+            {extraItems.length > 0 && <div className="border-t border-on-surface/10 !my-2" />}
             {extraItems.map(it => (
               <button key={it.key} onClick={() => { setShowMore(false); it.run(); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-background text-left font-bold text-on-surface">
                 <it.icon size={20} className="text-primary shrink-0" /> <span className="flex-1">{it.label}</span>
@@ -1622,12 +1696,15 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                 <Headset size={20} className="text-primary shrink-0" /> ติดต่อแอดมิน ({adminContact.label})
               </a>
             )}
+            <button onClick={logout} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-red-50 text-left font-bold text-red-600">
+              <LogOut size={20} className="shrink-0" /> ออกจากระบบ
+            </button>
           </div>
         </div>
       )}
       {showPalette && themesOn && <CommandPalette onClose={() => setShowPalette(false)} commands={[
         ...tabs.map(t => ({ id: `tab-${t.id}`, group: 'ไปที่', label: t.label, hint: t.hint, keywords: t.id, run: () => setActiveTab(t.id as Tab) })),
-        ...(walletOn ? [{ id: 'wallet', group: 'เครื่องมือ', label: 'Wallet & ค้างจ่าย', hint: walletTot.debt > 0 ? `ค้าง ฿${Math.round(walletTot.debt).toLocaleString()}` : undefined, keywords: 'wallet เครดิต ค้างจ่าย paylater หนี้', run: () => setShowWallet(true) }] : []),
+        ...(unpaidOn ? [{ id: 'unpaid', group: 'เครื่องมือ', label: 'ค้างชำระ', hint: unpaidPeople.length > 0 ? `${unpaidPeople.length} คน` : undefined, keywords: 'ค้าง ค้างชำระ ยังไม่จ่าย หนี้ unpaid', run: () => setShowUnpaid(true) }] : []),
         ...(hofOn && historyOn ? [{ id: 'hof', group: 'เครื่องมือ', label: 'Hall of Fame (หอเกียรติยศ)', keywords: 'hall of fame อันดับ ราชา', run: () => setShowHof(true) }] : []),
         { id: 'theme', group: 'เครื่องมือ', label: 'เลือกธีมสี…', keywords: 'theme สี', run: () => setShowTheme(true) },
         ...THEMES.map(t => ({ id: `theme-${t.id}`, group: 'ธีม', label: `ธีม ${t.label}`, keywords: `theme ${t.id}`, run: () => setTheme(t.id) })),
@@ -1636,7 +1713,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
       ] as Command[]} />}
       {staleVersion !== null && (
         <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[600] w-[min(92vw,34rem)] bg-amber-50 border-2 border-amber-300 rounded-2xl shadow-2xl p-4 space-y-2">
-          <p className="font-black text-amber-800 text-sm">⚠️ มีการแก้ข้อมูลจากอีกเครื่อง/แท็บ</p>
+          <p className="font-black text-amber-800 text-sm"><Ico i={TriangleAlert} /> มีการแก้ข้อมูลจากอีกเครื่อง/แท็บ</p>
           <p className="text-xs font-semibold text-amber-800/80">ข้อมูลในหน้านี้อาจไม่ใช่ล่าสุด และยังไม่ถูกบันทึกขึ้นระบบ จนกว่าจะเลือกด้านล่าง (ระบบไม่รีเฟรชให้เองแล้ว งานที่กำลังทำอยู่จะไม่หาย)</p>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => location.reload()} className="px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-black hover:bg-amber-600 active:scale-95">โหลดข้อมูลล่าสุด</button>
@@ -1672,7 +1749,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
             >
               <div className="text-center mb-5">
                 <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                  <span className="text-3xl">⏭</span>
+                  <ListStart size={28} className="text-primary" />
                 </div>
                 <h3 className="font-headline font-black text-2xl">มีคิวถัดไป!</h3>
                 <p className="text-sm text-on-surface/50 mt-1">{nextQueuePrompt.courtName}</p>
@@ -1745,7 +1822,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                 <h4 className="font-headline font-black text-xl text-white tracking-tight line-clamp-2 break-words">{groupName}</h4>
                 <p className="text-xs font-semibold text-white/60">SmashPang</p>
                 {schedule.map((s, i) => <p key={i} className="text-xs font-bold text-white/60">{formatSlot(s)}</p>)}
-                {sessionMode && <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-white text-primary text-[11px] font-black">{MODE_THEME[activeMode].emoji} โหมด{MODE_LABELS[activeMode]}</span>}
+                {sessionMode && <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-white text-primary text-[11px] font-black"><ModeIcon mode={activeMode} /> โหมด{MODE_LABELS[activeMode]}</span>}
               </motion.div>
             )}
             <button onClick={toggleSidebar}
@@ -1931,10 +2008,6 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                     onViewSession={(s) => setViewingSession(s)}
                     onProcessPayment={processPayment}
                     quickActions={extraItems}
-                    walletOn={walletOn}
-                    walletCredit={(name) => walletBalance(wallet, name)}
-                    onPayLater={payLater}
-                    onPayCredit={payWithCredit}
                     onReOpen={reOpenSession}
                     onPullSession={pullSessionData}
                     isSyncing={isSyncing}
@@ -1997,6 +2070,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                     onUpdateName={updateMemberName}
                     onAddCourt={() => setShowAddCourt(true)}
                     onCheckIn={checkInMember}
+                    onCheckOut={checkOutMember}
                     onBulkCheckIn={bulkCheckIn}
                     onBulkRemove={bulkRemove}
                     onBulkUpdateRank={bulkUpdateRank}
@@ -2043,7 +2117,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                     shuttlePrice={shuttlePrice}
                     setShuttlePrice={setShuttlePrice}
                     sessionMode={activeMode}
-                    setSessionMode={setSessionMode}
+                    setSessionMode={switchMode}
                     modeConfig={modeConfig}
                     setModeConfig={setModeConfig}
                     onSeedMockHistory={seedMockHistory}
@@ -2070,7 +2144,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
 
           {/* Tabs */}
           <div className="flex flex-1 gap-1 overflow-x-auto no-scrollbar">
-            {tabs.map(item => (
+            {mainTabs.map(item => (
               <button key={item.id} onClick={() => setActiveTab(item.id as Tab)}
                 className={cn(
                   'flex items-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm transition-all whitespace-nowrap shrink-0',
@@ -2086,20 +2160,11 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
 
           {/* Right actions */}
           <div className="flex items-center gap-1 shrink-0 ml-2">
-            {(extraItems.length > 0 || adminContact) && (
-              <button onClick={() => setShowMore(true)}
-                className="relative flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold text-on-surface/50 hover:text-primary hover:bg-primary/5 transition-all whitespace-nowrap">
-                <Menu size={17} /> เพิ่มเติม
-                {walletTot.debtors > 0 && <span className="w-2 h-2 rounded-full bg-red-500" />}
-              </button>
-            )}
-            <button onClick={() => setShowManageProducts(true)}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold text-on-surface/50 hover:text-primary hover:bg-primary/5 transition-all whitespace-nowrap">
-              <ShoppingCart size={17} /> สินค้า
-            </button>
-            <button onClick={() => { setImportIsSession(false); setShowImport(true); }}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold text-on-surface/50 hover:text-secondary hover:bg-secondary/5 transition-all whitespace-nowrap">
-              <FileText size={17} /> นำเข้า
+            <button onClick={() => setShowMore(true)}
+              className={cn('relative flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap',
+                inMenu ? 'bg-primary/10 text-primary' : 'text-on-surface/60 hover:text-primary hover:bg-primary/5')}>
+              <Menu size={18} /> {inMenu ? menuTabs.find(t => t.id === activeTab)!.label : 'เมนู'}
+              {unpaidOn && unpaidPeople.length > 0 && <span className="w-2 h-2 rounded-full bg-red-500" />}
             </button>
             <div className="flex items-center gap-1.5 px-3 py-2">
               <div className={cn('w-2 h-2 rounded-full', isSyncing ? 'bg-primary animate-pulse' : 'bg-green-500')} />
@@ -2107,29 +2172,21 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
           </div>
         </nav>
 
-        {/* Mobile Nav — below md */}
-        <nav className="md:hidden fixed bottom-0 left-0 w-full bg-white/95 backdrop-blur-xl flex justify-around items-center px-2 pb-7 pt-2.5 z-50 border-t border-on-surface/8 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
-          {tabs.map(item => (
-            <button key={item.id} onClick={() => setActiveTab(item.id as Tab)}
-              className={cn('flex flex-col items-center gap-1.5 px-3 py-2 rounded-2xl transition-all',
-                activeTab === item.id ? 'text-primary bg-primary/8' : 'text-on-surface/40')}>
+        {/* Mobile Nav — below md: 3 ปุ่มหลัก + เมนู ☰ */}
+        <nav aria-label="เมนูหลัก" className="md:hidden fixed bottom-0 left-0 w-full bg-white/95 backdrop-blur-xl grid grid-cols-4 gap-1 px-2 pb-6 pt-2 z-50 border-t border-on-surface/8 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+          {mainTabs.map(item => (
+            <button key={item.id} onClick={() => setActiveTab(item.id as Tab)} aria-current={activeTab === item.id ? 'page' : undefined}
+              className={cn('flex flex-col items-center gap-1 py-2 rounded-2xl transition-all', activeTab === item.id ? 'text-primary bg-primary/10' : 'text-on-surface/55')}>
               <item.icon size={24} />
-              <span className="text-[11px] font-bold">{item.label}</span>
+              <span className="text-xs font-bold whitespace-nowrap">{item.label}</span>
             </button>
           ))}
-          <button onClick={() => setShowManageProducts(true)}
-            className="flex flex-col items-center gap-1.5 px-3 py-2 rounded-2xl transition-all text-on-surface/40">
-            <ShoppingCart size={24} />
-            <span className="text-[11px] font-bold">สินค้า</span>
+          <button onClick={() => setShowMore(true)}
+            className={cn('relative flex flex-col items-center gap-1 py-2 rounded-2xl transition-all', inMenu ? 'text-primary bg-primary/10' : 'text-on-surface/55')}>
+            <Menu size={24} />
+            <span className="text-xs font-bold whitespace-nowrap">{inMenu ? menuTabs.find(t => t.id === activeTab)!.label : 'เมนู'}</span>
+            {unpaidOn && unpaidPeople.length > 0 && <span className="absolute top-1.5 left-1/2 ml-2.5 w-2.5 h-2.5 rounded-full bg-red-500" />}
           </button>
-          {(extraItems.length > 0 || adminContact) && (
-            <button onClick={() => setShowMore(true)}
-              className="relative flex flex-col items-center gap-1.5 px-3 py-2 rounded-2xl transition-all text-on-surface/40">
-              <Menu size={24} />
-              <span className="text-[11px] font-bold">เพิ่มเติม</span>
-              {walletTot.debtors > 0 && <span className="absolute top-1 right-2 w-2.5 h-2.5 rounded-full bg-red-500" />}
-            </button>
-          )}
         </nav>
       </div>
     </>
@@ -2171,7 +2228,7 @@ function SplashScreen({ groupName }: { groupName: string }) {
           />
         </div>
 
-        <p className="mt-5 text-sm sm:text-base font-bold text-[#0f1f5c]">เดี๋ยวก็ได้ลงสนามแล้ว 🏸</p>
+        <p className="mt-5 text-sm sm:text-base font-bold text-[#0f1f5c]">เดี๋ยวก็ได้ลงสนามแล้ว</p>
         <p className="mt-8 text-xs sm:text-sm font-semibold text-slate-400">SmashPang · เล่นด้วยกัน สนุกกว่า</p>
       </div>
     </motion.div>

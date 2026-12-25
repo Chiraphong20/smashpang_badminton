@@ -24,7 +24,7 @@ export function PromptPayModal({ promptPay, onChange, canEdit, onClose }: { prom
     <div className="fixed inset-0 z-[80] bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
       <div className="relative w-full max-w-sm bg-white rounded-[2rem] p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <button onClick={onClose} aria-label="ปิด" className="absolute top-4 right-4 p-2 rounded-full text-on-surface/40 hover:bg-background"><X size={18} /></button>
-        <h3 className="font-headline font-black text-lg pr-8">📱 สแกนจ่ายพร้อมเพย์</h3>
+        <h3 className="font-headline font-black text-lg pr-8">สแกนจ่ายพร้อมเพย์</h3>
 
         {!editing && saved ? (
           <div className="space-y-3 text-center">

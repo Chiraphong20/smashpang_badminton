@@ -1,18 +1,8 @@
 import React, { useState } from 'react';
-import {
-  Settings,
-  RefreshCw,
-  TrendingUp,
-  Plus,
-  Trash2,
-  QrCode,
-  Copy,
-  Check,
-  Download,
-  Lock,
-  LogOut,
-} from 'lucide-react';
+import { Building2, LogOut, Megaphone, QrCode, Shapes, Trash2, UserRound, Wallet, type LucideIcon } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { ModeIcon } from './Ico';
+import { Field, SettingRow, SettingsCard, SwitchRow, settingsInput } from './SettingsUI';
 import { ListingEditor } from './ListingEditor';
 import { HelpersManager } from './HelpersManager';
 import { SignupManager } from './SignupManager';
@@ -36,7 +26,8 @@ interface Props {
   setShuttlePrice: (val: number) => void;
   onSeedMockHistory: () => void;
   onResetDay: () => void;
-  onFactoryReset: () => void;
+  /** คืน false ถ้าลบไม่สำเร็จ */
+  onFactoryReset: () => Promise<boolean>;
   rankMemory: Record<string, Rank>;
   onLogout: () => void;
   onSwitchGroup: () => void;
@@ -64,303 +55,255 @@ export function SettingsTab({
 }: Props) {
   const [nameDraft, setNameDraft] = useState(groupName);
   // หมวดตั้งค่า (จำหมวดล่าสุดในเครื่องนี้)
-  type Cat = 'general' | 'money' | 'queue' | 'listing';
-  const allCats: { id: Cat; icon: string; label: string; desc: string; ownerOnly?: boolean }[] = [
-    { id: 'general', icon: '🏠', label: 'ก๊วนและบัญชี', desc: 'ชื่อก๊วน · แพ็กเกจ · ผู้ช่วย · ออกจากระบบ/เปลี่ยนก๊วน' },
-    { id: 'money', icon: '💰', label: 'การเงินและโหมด', desc: 'รูปแบบการจัดก๊วน · ค่าสนาม/ค่าลูก · ถามผลแพ้ชนะ · พร้อมเพย์รับเงิน' },
-    { id: 'queue', icon: '📝', label: 'ลงชื่อและคิว', desc: 'ลิงก์ลงชื่อล่วงหน้า · QR/ลิงก์ให้ผู้เล่นดูคิวสด' },
-    { id: 'listing', icon: '📣', label: 'หาสมาชิก', desc: 'ประกาศก๊วนบนหน้า "หาก๊วน" · โปสเตอร์ · วัน-เวลา · สถานที่', ownerOnly: true },
+  type Cat = 'general' | 'mode' | 'money' | 'queue' | 'listing' | 'account';
+  const allCats: { id: Cat; icon: LucideIcon; label: string; desc: string; ownerOnly?: boolean }[] = [
+    { id: 'general', icon: Building2, label: 'ข้อมูลก๊วน', desc: 'ชื่อก๊วน แพ็กเกจ และผู้ช่วย', ownerOnly: true },
+    { id: 'mode', icon: Shapes, label: 'โหมดการเล่น', desc: 'รูปแบบการจัดก๊วน และการบันทึกผลแพ้ชนะ' },
+    { id: 'money', icon: Wallet, label: 'ราคาและรับเงิน', desc: isHelper ? 'ค่าสนามและค่าลูก' : 'ค่าสนาม ค่าลูก และพร้อมเพย์' },
+    { id: 'queue', icon: QrCode, label: 'ลงชื่อและคิว', desc: 'ลิงก์ลงชื่อล่วงหน้า และหน้าดูคิวสดของผู้เล่น' },
+    { id: 'listing', icon: Megaphone, label: 'หาสมาชิก', desc: 'ประกาศก๊วนบนหน้า "หาก๊วน"', ownerOnly: true },
+    { id: 'account', icon: UserRound, label: isHelper ? 'บัญชี' : 'บัญชีและข้อมูล', desc: isHelper ? 'เปลี่ยนก๊วนและออกจากระบบ' : 'เปลี่ยนก๊วน ออกจากระบบ และล้างข้อมูล' },
   ];
   const cats = allCats.filter(c => !c.ownerOnly || !isHelper);
-  const [cat, setCat] = useState<Cat>(() => {
-    try { const v = localStorage.getItem('sp_settings_cat') as Cat | null; if (v && allCats.some(c => c.id === v)) return v; } catch { /* ignore */ }
-    return 'general';
+  const [cat, setCat] = useState<Cat | null>(() => {
+    try { return localStorage.getItem('sp_settings_cat') as Cat | null; } catch { return null; }
   });
-  const curCat: Cat = cats.some(c => c.id === cat) ? cat : 'general';
+  const cur = cats.find(c => c.id === cat) ?? cats[0];
+  const curCat = cur.id;
   const pickCat = (c: Cat) => { setCat(c); try { localStorage.setItem('sp_settings_cat', c); } catch { /* ignore */ } };
+  const num = (v: string) => Math.max(0, Number(v) || 0);
+  const promptPayOk = !!promptPay?.id && !!parsePromptPayId(promptPay.id);
   const [nameMsg, setNameMsg] = useState('');
+  // ลบข้อมูลทั้งหมด: ต้องพิมพ์ชื่อก๊วนยืนยันก่อน
+  const [wipeOpen, setWipeOpen] = useState(false);
+  const [wipeText, setWipeText] = useState('');
+  const [wiping, setWiping] = useState(false);
+  const [wipeErr, setWipeErr] = useState('');
+  const wipeOk = !!groupName.trim() && wipeText.trim() === groupName.trim();
+  const wipe = async () => {
+    if (!wipeOk || wiping) return;
+    setWiping(true); setWipeErr('');
+    if (!(await onFactoryReset())) { setWiping(false); setWipeErr('ลบไม่สำเร็จ ข้อมูลยังอยู่ครบ ลองใหม่อีกครั้ง'); }
+  };
   const saveName = async () => {
     const n = nameDraft.trim();
     if (!n || !onRename || n === groupName) return;
     setNameMsg((await onRename(n, null)) ? 'บันทึกชื่อแล้ว' : 'บันทึกไม่สำเร็จ');
     setTimeout(() => setNameMsg(''), 2000);
   };
+  const lightBtn = 'shrink-0 px-4 py-2.5 rounded-xl text-sm font-black whitespace-nowrap transition-colors';
   return (
-    <div className="space-y-8 max-w-4xl mx-auto pb-20">
-      <div className="flex items-center gap-4 mb-4 sm:mb-8">
-        <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center">
-          <Settings size={24} className="text-primary" />
-        </div>
-        <div>
-          <h2 className="font-headline font-black text-2xl text-on-surface">ตั้งค่า</h2>
-          <p className="text-xs text-on-surface/40 font-bold uppercase tracking-widest">System Configuration & Maintenance</p>
-        </div>
-      </div>
+    <div className="max-w-5xl mx-auto pb-20 space-y-5">
+      <h2 className="font-headline font-black text-2xl text-on-surface">ตั้งค่า</h2>
 
+      <div className="grid lg:grid-cols-[14rem_minmax(0,1fr)] gap-5 lg:gap-8 items-start">
+        {/* หมวด: ตารางบนมือถือ (เห็นครบทุกหมวด) · เมนูด้านซ้ายบนจอกว้าง */}
+        <nav aria-label="หมวดตั้งค่า"
+          className="min-w-0 grid grid-cols-3 gap-2 lg:sticky lg:top-4 lg:grid-cols-1 lg:gap-1">
+          {cats.map(c => {
+            const on = curCat === c.id;
+            return (
+              <button key={c.id} onClick={() => pickCat(c.id)} aria-current={on ? 'page' : undefined}
+                className={cn('flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:gap-2.5 px-2 lg:px-4 py-3 rounded-xl text-xs lg:text-sm font-bold text-center lg:text-left transition-colors',
+                  on ? 'bg-primary text-white' : 'bg-white lg:bg-transparent text-on-surface/70 hover:bg-primary/10 hover:text-primary')}>
+                <c.icon size={18} className="shrink-0" /> {c.label}
+              </button>
+            );
+          })}
+        </nav>
 
-
-      {/* หมวดตั้งค่า: แท็บเลือกดูทีละกลุ่ม */}
-      <nav className="sticky top-0 z-20 -mx-1 px-1 py-2 bg-background/95 backdrop-blur flex gap-2 overflow-x-auto no-scrollbar" aria-label="หมวดตั้งค่า">
-        {cats.map(c => (
-          <button key={c.id} onClick={() => pickCat(c.id)}
-            className={cn('shrink-0 px-4 py-2.5 rounded-2xl text-sm font-black border-2 transition-all whitespace-nowrap',
-              curCat === c.id ? 'bg-primary text-white border-primary shadow-md' : 'bg-white text-on-surface/60 border-on-surface/10 hover:border-primary/40')}>
-            <span className="mr-1.5">{c.icon}</span>{c.label}
-          </button>
-        ))}
-      </nav>
-      <div className="rounded-2xl bg-primary/5 px-4 py-3 -mt-3">
-        <p className="text-sm font-black text-primary">{cats.find(c => c.id === curCat)?.icon} {cats.find(c => c.id === curCat)?.label}</p>
-        <p className="text-xs font-semibold text-on-surface/55">{cats.find(c => c.id === curCat)?.desc}</p>
-      </div>
-
-      {/* 1) ก๊วนและบัญชี */}
-      {curCat === 'general' && (
-        <div className="space-y-8">
-      {/* บัญชี: ออกจากระบบ / เปลี่ยนก๊วน */}
-      <section className="bg-white rounded-[2rem] p-4 sm:p-5 shadow-sm border border-on-surface/5 flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="flex-1 min-w-0">
-          <p className="font-headline font-black text-base">บัญชีของคุณ</p>
-          <p className="text-xs font-semibold text-on-surface/50">ออกจากระบบเมื่อใช้เครื่องร่วมกับคนอื่น</p>
-        </div>
-        <div className="flex gap-2">
-          <button onClick={onSwitchGroup} className="flex-1 sm:flex-none px-4 py-3 bg-background rounded-xl text-sm font-black text-on-surface/70 hover:bg-on-surface/10 transition-all whitespace-nowrap">เปลี่ยนก๊วน</button>
-          <button onClick={onLogout} className="flex-1 sm:flex-none px-4 py-3 bg-red-50 border-2 border-red-200 text-red-600 rounded-xl text-sm font-black hover:bg-red-100 transition-all whitespace-nowrap flex items-center justify-center gap-2">
-            <LogOut size={16} /> ออกจากระบบ
-          </button>
-        </div>
-      </section>
-
-      {onRename && !isHelper && (
-        <section className="bg-white rounded-[2rem] p-4 sm:p-5 shadow-sm border border-on-surface/5 space-y-3">
-          <p className="font-headline font-black text-base">ชื่อก๊วน</p>
-          <div className="flex gap-2">
-            <input value={nameDraft} maxLength={100} onChange={e => setNameDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && saveName()}
-              className="flex-1 min-w-0 px-4 py-3 bg-background rounded-xl font-bold focus:outline-none focus:ring-2 focus:ring-primary/25" />
-            <button onClick={saveName} disabled={!nameDraft.trim() || nameDraft.trim() === groupName} className="px-5 py-3 rounded-xl bg-primary text-white font-black text-sm disabled:opacity-40">บันทึก</button>
-          </div>
-          {nameMsg && <p className="text-xs font-bold text-emerald-600">{nameMsg}</p>}
-        </section>
-      )}
-
-      {plan && !isHelper && (
-        <section className="bg-white rounded-[2rem] p-4 sm:p-5 shadow-sm border border-on-surface/5 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="font-headline font-black text-base">แพ็กเกจ: {plan.plan.name}</p>
-            {plan.plan.price && <span className="text-xs font-bold text-on-surface/45">{plan.plan.price}</span>}
-            {plan.expiresAt && (
-              <span className={`text-xs font-black px-2.5 py-1 rounded-full ${plan.expired ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-700'}`}>
-                {plan.expired ? 'หมดอายุแล้ว' : 'หมดอายุ ' + new Date(plan.expiresAt).toLocaleDateString('th-TH')}
-              </span>
-            )}
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-            {([
-              ['ผู้เล่นต่อครั้ง', plan.plan.maxPlayers == null ? 'ไม่จำกัด' : `สูงสุด ${plan.plan.maxPlayers} คน`],
-              ['จัดก๊วนเดือนนี้', plan.plan.maxSessionsMonth == null ? `${plan.usage.sessionsThisMonth} ครั้ง` : `${plan.usage.sessionsThisMonth}/${plan.plan.maxSessionsMonth} ครั้ง`],
-              ['โหมดที่ใช้ได้', `${plan.plan.modes.length}/4 โหมด`],
-              ['จำนวนก๊วน', plan.plan.maxGroups == null ? `${plan.usage.groups} ก๊วน` : `${plan.usage.groups}/${plan.plan.maxGroups} ก๊วน`],
-            ] as [string, string][]).map(([l, v]) => (
-              <div key={l} className="rounded-xl bg-background py-2.5 px-2">
-                <p className="text-[10px] font-bold text-on-surface/45">{l}</p>
-                <p className="font-black text-sm">{v}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {!isHelper && <HelpersManager />}
-
-        </div>
-      )}
-
-      {/* 2) การเงินและโหมด */}
-      {curCat === 'money' && (
-        <div className="space-y-8">
-      {/* Session Mode */}
-      <section className="bg-white rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm border border-on-surface/5 space-y-5">
-        <h3 className="text-sm font-black uppercase tracking-widest text-on-surface/40">รูปแบบการจัดก๊วน</h3>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {(Object.keys(MODE_LABELS) as SessionMode[]).map(m => (
-            <button key={m} onClick={() => setSessionMode(m)} disabled={!!plan && !plan.plan.modes.includes(m)} title={plan && !plan.plan.modes.includes(m) ? 'แพ็กเกจของคุณยังไม่รองรับโหมดนี้' : undefined}
-              style={{ backgroundColor: sessionMode === m ? MODE_THEME[m].color : MODE_THEME[m].soft, color: sessionMode === m ? '#fff' : MODE_THEME[m].color, borderColor: MODE_THEME[m].color }}
-              className="px-4 py-3 rounded-2xl font-bold text-sm transition-all border-2">
-              {MODE_THEME[m].emoji} {MODE_LABELS[m]}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-on-surface/50 ml-1">{MODE_INFO[sessionMode]}</p>
-        <p className="text-xs text-on-surface/30 ml-1">เปลี่ยนโหมดกลางวันได้ แต่ยอดที่คิดไปแล้วจะไม่ถูกคำนวณใหม่ — แนะนำให้เลือกก่อนเริ่มตีเกมแรก</p>
-
-        {sessionMode === 'buffet' && (
-          <label className="block space-y-2">
-            <span className="text-xs font-bold text-on-surface/40 ml-2">ราคาบุฟเฟต์ต่อคน (฿)</span>
-            <input type="number" min={0} value={modeConfig.buffetPrice}
-              onChange={e => setModeConfig(c => ({ ...c, buffetPrice: Math.max(0, Number(e.target.value) || 0) }))}
-              className="w-full px-6 py-4 bg-background rounded-2xl font-headline font-black text-2xl focus:outline-none focus:ring-4 focus:ring-primary/10 border-none" />
-          </label>
-        )}
-        {sessionMode === 'split' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <label className="block space-y-2">
-              <span className="text-xs font-bold text-on-surface/40 ml-2">ค่าเช่าสนามรวม (฿)</span>
-              <input type="number" min={0} value={modeConfig.splitCourtTotal}
-                onChange={e => setModeConfig(c => ({ ...c, splitCourtTotal: Math.max(0, Number(e.target.value) || 0) }))}
-                className="w-full px-6 py-4 bg-background rounded-2xl font-headline font-black text-2xl focus:outline-none focus:ring-4 focus:ring-primary/10 border-none" />
-            </label>
-            <label className="block space-y-2">
-              <span className="text-xs font-bold text-on-surface/40 ml-2">ค่าลูกรวม (฿)</span>
-              <input type="number" min={0} value={modeConfig.splitShuttleTotal}
-                onChange={e => setModeConfig(c => ({ ...c, splitShuttleTotal: Math.max(0, Number(e.target.value) || 0) }))}
-                className="w-full px-6 py-4 bg-background rounded-2xl font-headline font-black text-2xl focus:outline-none focus:ring-4 focus:ring-primary/10 border-none" />
-            </label>
-          </div>
-        )}
-        {sessionMode !== 'fun' && (
-          <label className="flex items-center gap-3 text-sm font-semibold text-on-surface/70 cursor-pointer">
-            <input type="checkbox" checked={modeConfig.trackScore}
-              onChange={e => setModeConfig(c => ({ ...c, trackScore: e.target.checked }))} className="w-5 h-5" />
-            ถามผลทุกครั้งที่จบเกม (ทีมไหนชนะ หรือเสมอ) เพื่อเก็บสถิติแพ้/ชนะ
-          </label>
-        )}
-      </section>
-
-      <div className="grid grid-cols-1 gap-8">
-        {/* Pricing Section */}
-        <section className="bg-white rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm border border-on-surface/5 space-y-6">
-          <h3 className="text-sm font-black uppercase tracking-widest text-on-surface/40 flex items-center gap-2">
-            <TrendingUp size={18} className="text-primary" />
-            ราคาและค่าบริการ
-          </h3>
-          <div className="space-y-6">
-            <div className="space-y-3">
-              <label className="text-xs font-bold text-on-surface/40 ml-2">ค่าสนามต่อคน (฿)</label>
-              <input 
-                type="number" 
-                value={courtFeePerPerson} 
-                onChange={e => setCourtFeePerPerson(Number(e.target.value))}
-                className="w-full px-6 py-4 bg-background rounded-2xl font-headline font-black text-3xl focus:outline-none focus:ring-4 focus:ring-primary/10 transition-all border-none" 
-              />
-            </div>
-            <div className="space-y-3">
-              <label className="text-xs font-bold text-on-surface/40 ml-2">ราคาลูกแบด (฿)</label>
-              <input 
-                type="number" 
-                value={shuttlePrice} 
-                onChange={e => setShuttlePrice(Number(e.target.value))}
-                className="w-full px-6 py-4 bg-background rounded-2xl font-headline font-black text-3xl focus:outline-none focus:ring-4 focus:ring-primary/10 transition-all border-none" 
-              />
-            </div>
-          </div>
-        </section>
-      </div>
-
-      {onChangePromptPay && !isHelper && (
-        <section className="bg-white rounded-[2rem] p-4 sm:p-6 shadow-sm border border-on-surface/5 space-y-4">
+        <div className="min-w-0 space-y-5">
           <div>
-            <h3 className="font-headline font-black text-lg flex items-center gap-2">📱 พร้อมเพย์รับเงิน</h3>
-            <p className="text-xs font-semibold text-on-surface/50">ตั้งครั้งเดียว แล้วหน้าเก็บเงินจะแสดง QR ที่ล็อกยอดให้ลูกค้าสแกนจ่ายได้เลย (QR สร้างในเครื่อง ไม่ส่งเลขของคุณให้บริการภายนอก)</p>
+            <h3 className="font-headline font-black text-xl text-on-surface">{cur.label}</h3>
+            <p className="text-sm font-medium text-on-surface/55">{cur.desc}</p>
           </div>
-          <div className="grid md:grid-cols-2 gap-3">
-            <label className="space-y-1">
-              <span className="text-xs font-bold text-on-surface/50">เบอร์มือถือ / เลขบัตรประชาชน / เลขผู้เสียภาษี</span>
-              <input value={promptPay?.id || ''} inputMode="numeric" maxLength={20} placeholder="เช่น 081-234-5678"
-                onChange={e => onChangePromptPay({ id: e.target.value.replace(/[^\d-]/g, ''), name: promptPay?.name || '' })}
-                className="w-full px-4 py-3 bg-background rounded-xl font-bold focus:outline-none focus:ring-2 focus:ring-primary/25" />
-            </label>
-            <label className="space-y-1">
-              <span className="text-xs font-bold text-on-surface/50">ชื่อบัญชีที่แสดงใต้ QR (ไม่บังคับ)</span>
-              <input value={promptPay?.name || ''} maxLength={40} placeholder="เช่น ก๊วนแบดวันอังคาร"
-                onChange={e => onChangePromptPay({ id: promptPay?.id || '', name: e.target.value })}
-                className="w-full px-4 py-3 bg-background rounded-xl font-bold focus:outline-none focus:ring-2 focus:ring-primary/25" />
-            </label>
-          </div>
-          {promptPay?.id && !parsePromptPayId(promptPay.id) && <p className="text-xs font-bold text-red-500">เลขไม่ถูกต้อง — ใช้เบอร์มือถือ 10 หลัก (ขึ้นต้น 06/08/09) หรือเลข 13 หลัก</p>}
-          {promptPay?.id && parsePromptPayId(promptPay.id) && (
-            <div className="flex flex-wrap items-center gap-4">
-              <PromptPayQR id={promptPay.id} name={promptPay.name} size={150} />
-              <p className="text-xs font-semibold text-on-surface/50 max-w-xs">ตัวอย่าง QR (ยังไม่ล็อกยอด) · ลองสแกนด้วยแอปธนาคารเพื่อตรวจว่าชื่อบัญชีตรงกับของคุณ · ตอนเก็บเงินจะล็อกยอดต่อคนให้อัตโนมัติ</p>
-            </div>
+
+          {/* ข้อมูลก๊วน */}
+          {curCat === 'general' && (
+            <>
+              {onRename && (
+                <SettingsCard title="ชื่อก๊วน" desc="แสดงบนหน้าคิว บิล และประกาศหาสมาชิก">
+                  <div className="flex gap-2">
+                    <input value={nameDraft} maxLength={100} aria-label="ชื่อก๊วน" onChange={e => setNameDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && saveName()}
+                      className={cn(settingsInput, 'flex-1 min-w-0')} />
+                    <button onClick={saveName} disabled={!nameDraft.trim() || nameDraft.trim() === groupName} className="px-5 py-3 rounded-xl bg-primary text-white font-black text-sm disabled:opacity-40">บันทึก</button>
+                  </div>
+                  {nameMsg && <p className="text-xs font-bold text-emerald-600">{nameMsg}</p>}
+                </SettingsCard>
+              )}
+
+              {plan && (
+                <SettingsCard title={`แพ็กเกจ ${plan.plan.name}`} desc={plan.plan.price || undefined}
+                  action={plan.expiresAt ? (
+                    <span className={cn('shrink-0 text-xs font-black px-2.5 py-1 rounded-full', plan.expired ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-700')}>
+                      {plan.expired ? 'หมดอายุแล้ว' : 'หมดอายุ ' + new Date(plan.expiresAt).toLocaleDateString('th-TH')}
+                    </span>
+                  ) : undefined}>
+                  <dl className="divide-y divide-on-surface/5">
+                    {([
+                      ['ผู้เล่นต่อครั้ง', plan.plan.maxPlayers == null ? 'ไม่จำกัด' : `สูงสุด ${plan.plan.maxPlayers} คน`],
+                      ['จัดก๊วนเดือนนี้', plan.plan.maxSessionsMonth == null ? `${plan.usage.sessionsThisMonth} ครั้ง` : `${plan.usage.sessionsThisMonth} จาก ${plan.plan.maxSessionsMonth} ครั้ง`],
+                      ['โหมดที่ใช้ได้', `${plan.plan.modes.length} จาก 4 โหมด`],
+                      ['จำนวนก๊วน', plan.plan.maxGroups == null ? `${plan.usage.groups} ก๊วน` : `${plan.usage.groups} จาก ${plan.plan.maxGroups} ก๊วน`],
+                    ] as [string, string][]).map(([l, v]) => (
+                      <div key={l} className="flex justify-between gap-4 py-2.5 first:pt-0 last:pb-0 text-sm">
+                        <dt className="font-medium text-on-surface/60">{l}</dt>
+                        <dd className="font-black text-on-surface">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </SettingsCard>
+              )}
+
+              <HelpersManager />
+            </>
           )}
-          {promptPay?.id && <button onClick={() => onChangePromptPay({ id: '', name: '' })} className="text-xs font-bold text-on-surface/40 hover:text-red-500">ล้างข้อมูลพร้อมเพย์</button>}
-        </section>
-      )}
 
+          {/* โหมดการเล่น */}
+          {curCat === 'mode' && (
+            <>
+              <SettingsCard title="รูปแบบการจัดก๊วน" desc="ควรเลือกก่อนเริ่มเกมแรกของวัน ถ้าเปลี่ยนระหว่างวัน ยอดที่คิดไปแล้วจะไม่ถูกคำนวณใหม่">
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {(Object.keys(MODE_LABELS) as SessionMode[]).map(m => {
+                    const on = sessionMode === m;
+                    const locked = !!plan && !plan.plan.modes.includes(m);
+                    return (
+                      <button key={m} onClick={() => setSessionMode(m)} disabled={locked} aria-pressed={on}
+                        style={on ? { backgroundColor: MODE_THEME[m].soft, borderColor: MODE_THEME[m].color } : undefined}
+                        className="flex items-start gap-3 p-4 rounded-xl text-left border-2 border-on-surface/10 hover:border-on-surface/25 transition-colors disabled:opacity-45 disabled:cursor-not-allowed">
+                        <span className="text-xl leading-none mt-0.5" style={{ color: MODE_THEME[m].color }}><ModeIcon mode={m} /></span>
+                        <span className="min-w-0">
+                          <span className="block font-black text-sm" style={{ color: MODE_THEME[m].color }}>{MODE_LABELS[m]}</span>
+                          <span className="block text-xs font-medium text-on-surface/60 mt-0.5 leading-relaxed">{locked ? 'แพ็กเกจของคุณยังไม่รองรับโหมดนี้' : MODE_INFO[m]}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {sessionMode === 'buffet' && (
+                  <Field label="ราคาบุฟเฟต์ต่อคน (บาท)" className="sm:max-w-xs">
+                    <input type="number" inputMode="decimal" min={0} value={modeConfig.buffetPrice} className={settingsInput}
+                      onChange={e => setModeConfig(c => ({ ...c, buffetPrice: num(e.target.value) }))} />
+                  </Field>
+                )}
+                {sessionMode === 'split' && (
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <Field label="ค่าเช่าสนามรวม (บาท)">
+                      <input type="number" inputMode="decimal" min={0} value={modeConfig.splitCourtTotal} className={settingsInput}
+                        onChange={e => setModeConfig(c => ({ ...c, splitCourtTotal: num(e.target.value) }))} />
+                    </Field>
+                    <Field label="ค่าลูกรวม (บาท)">
+                      <input type="number" inputMode="decimal" min={0} value={modeConfig.splitShuttleTotal} className={settingsInput}
+                        onChange={e => setModeConfig(c => ({ ...c, splitShuttleTotal: num(e.target.value) }))} />
+                    </Field>
+                  </div>
+                )}
+              </SettingsCard>
+
+              {sessionMode !== 'fun' && (
+                <SettingsCard title="ผลการแข่งขัน">
+                  <SwitchRow title="ถามผลทุกครั้งที่จบเกม" desc="เลือกทีมที่ชนะหรือเสมอ เพื่อเก็บสถิติแพ้ชนะของแต่ละคน"
+                    checked={modeConfig.trackScore} onChange={v => setModeConfig(c => ({ ...c, trackScore: v }))} />
+                </SettingsCard>
+              )}
+            </>
+          )}
+
+          {/* ราคาและรับเงิน */}
+          {curCat === 'money' && (
+            <>
+              <SettingsCard title="ราคาค่าบริการ">
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <Field label="ค่าสนามต่อคน (บาท)">
+                    <input type="number" inputMode="decimal" value={courtFeePerPerson} onChange={e => setCourtFeePerPerson(Number(e.target.value))} className={settingsInput} />
+                  </Field>
+                  <Field label="ราคาลูกแบดต่อลูก (บาท)">
+                    <input type="number" inputMode="decimal" value={shuttlePrice} onChange={e => setShuttlePrice(Number(e.target.value))} className={settingsInput} />
+                  </Field>
+                </div>
+              </SettingsCard>
+
+              {onChangePromptPay && !isHelper && (
+                <SettingsCard title="พร้อมเพย์รับเงิน" desc="หน้าเก็บเงินจะแสดง QR ที่ล็อกยอดให้ผู้เล่นสแกนจ่ายได้เลย QR สร้างในเครื่องนี้ ไม่ส่งเลขของคุณให้บริการภายนอก">
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <Field label="เบอร์มือถือ / เลขบัตรประชาชน / เลขผู้เสียภาษี">
+                      <input value={promptPay?.id || ''} inputMode="numeric" maxLength={20} placeholder="เช่น 081-234-5678" className={settingsInput}
+                        onChange={e => onChangePromptPay({ id: e.target.value.replace(/[^\d-]/g, ''), name: promptPay?.name || '' })} />
+                    </Field>
+                    <Field label="ชื่อบัญชีใต้ QR (ไม่บังคับ)">
+                      <input value={promptPay?.name || ''} maxLength={40} placeholder="เช่น ก๊วนแบดวันอังคาร" className={settingsInput}
+                        onChange={e => onChangePromptPay({ id: promptPay?.id || '', name: e.target.value })} />
+                    </Field>
+                  </div>
+                  {promptPay?.id && !promptPayOk && <p className="text-xs font-bold text-red-500">เลขไม่ถูกต้อง ใช้เบอร์มือถือ 10 หลัก (ขึ้นต้น 06/08/09) หรือเลข 13 หลัก</p>}
+                  {promptPay?.id && promptPayOk && (
+                    <div className="flex flex-wrap items-center gap-4">
+                      <PromptPayQR id={promptPay.id} name={promptPay.name} size={150} />
+                      <p className="text-xs font-medium text-on-surface/55 max-w-xs leading-relaxed">ตัวอย่าง QR (ยังไม่ล็อกยอด) ลองสแกนด้วยแอปธนาคารเพื่อตรวจว่าชื่อบัญชีตรงกับของคุณ</p>
+                    </div>
+                  )}
+                  {promptPay?.id && <button onClick={() => onChangePromptPay({ id: '', name: '' })} className="text-xs font-bold text-on-surface/50 hover:text-red-500">ล้างข้อมูลพร้อมเพย์</button>}
+                </SettingsCard>
+              )}
+            </>
+          )}
+
+          {/* ลงชื่อและคิว */}
+          {curCat === 'queue' && (
+            <>
+              {onImportSignups && <SignupManager maxPlayers={plan?.plan.maxPlayers} onImport={onImportSignups} />}
+              <SettingsCard title="หน้าคิวสำหรับผู้เล่น" desc="ผู้เล่นสแกนดูทุกสนาม คิวถัดไป และค้นหาชื่อตัวเองได้โดยไม่ต้องล็อกอิน หน้านี้อัปเดตเองทุก 20 วินาที">
+                <ShareLink url={queueUrl} title={groupName || 'คิวแบดมินตัน'} caption="สแกนดูคิวและสนาม" filename="queue-qrcode.png" size={150} />
+              </SettingsCard>
+            </>
+          )}
+
+          {/* หาสมาชิก */}
+          {curCat === 'listing' && <ListingEditor />}
+
+          {/* บัญชีและข้อมูล */}
+          {curCat === 'account' && (
+            <>
+              <SettingsCard title="บัญชีของคุณ">
+                <SettingRow title="เปลี่ยนก๊วน" desc="กลับไปหน้ารายการก๊วนของคุณ">
+                  <button onClick={onSwitchGroup} className={cn(lightBtn, 'bg-background text-on-surface/75 hover:bg-on-surface/10')}>เปลี่ยนก๊วน</button>
+                </SettingRow>
+                <SettingRow title="ออกจากระบบ" desc="ควรออกทุกครั้งเมื่อใช้เครื่องร่วมกับคนอื่น">
+                  <button onClick={onLogout} className={cn(lightBtn, 'bg-background text-on-surface/75 hover:bg-on-surface/10 flex items-center gap-2')}><LogOut size={16} /> ออกจากระบบ</button>
+                </SettingRow>
+              </SettingsCard>
+
+              {!isHelper && (
+                <SettingsCard title="ข้อมูลในก๊วน">
+                  <SettingRow title="สร้างข้อมูลตัวอย่าง" desc="เติมประวัติจำลองไว้ลองใช้งาน ไม่ควรใช้กับก๊วนจริง">
+                    <button onClick={onSeedMockHistory} className={cn(lightBtn, 'bg-background text-on-surface/75 hover:bg-on-surface/10')}>สร้าง</button>
+                  </SettingRow>
+                  <SettingRow title="เริ่มวันใหม่" desc="ล้างกระดานของวันนี้เพื่อเริ่มจัดรอบใหม่">
+                    <button onClick={onResetDay} className={cn(lightBtn, 'bg-red-50 text-red-600 hover:bg-red-100')}>เริ่มวันใหม่</button>
+                  </SettingRow>
+                  <div className="pt-5 border-t border-on-surface/10">
+                    <SettingRow title={<span className="text-red-600">ลบข้อมูลทั้งหมด</span>} desc="ลบสมาชิก ประวัติ การเงิน สินค้า ราคา และพร้อมเพย์อย่างถาวร กู้คืนไม่ได้ บัญชี ชื่อก๊วน แพ็กเกจ ผู้ช่วย และประกาศยังอยู่">
+                      <button onClick={() => { setWipeOpen(v => !v); setWipeText(''); setWipeErr(''); }} className={cn(lightBtn, 'bg-red-600 text-white hover:bg-red-700 flex items-center gap-2')}><Trash2 size={16} /> ลบทั้งหมด</button>
+                    </SettingRow>
+                    {wipeOpen && (
+                      <div className="mt-4 rounded-xl bg-red-50 p-4 space-y-3">
+                        <Field label={`พิมพ์ชื่อก๊วน "${groupName}" เพื่อยืนยัน`}>
+                          <input value={wipeText} onChange={e => setWipeText(e.target.value)} autoFocus className={cn(settingsInput, 'bg-white')} />
+                        </Field>
+                        {wipeErr && <p className="text-xs font-bold text-red-600">{wipeErr}</p>}
+                        <div className="flex gap-2">
+                          <button onClick={() => setWipeOpen(false)} disabled={wiping} className={cn(lightBtn, 'bg-white text-on-surface/75')}>ยกเลิก</button>
+                          <button onClick={wipe} disabled={!wipeOk || wiping} className={cn(lightBtn, 'bg-red-600 text-white disabled:opacity-40')}>{wiping ? 'กำลังลบ...' : 'ลบถาวร'}</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </SettingsCard>
+              )}
+            </>
+          )}
         </div>
-      )}
-
-      {/* 3) ลงชื่อและคิว */}
-      {curCat === 'queue' && (
-        <div className="space-y-8">
-      {onImportSignups && <SignupManager maxPlayers={plan?.plan.maxPlayers} onImport={onImportSignups} />}
-
-      {/* QR Code Section */}
-      <section className="bg-white rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm border border-on-surface/5">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 bg-secondary/10 rounded-2xl flex items-center justify-center">
-            <QrCode size={20} className="text-secondary" />
-          </div>
-          <div>
-            <h3 className="font-bold text-base text-on-surface">QR Code — หน้าคิวสำหรับลูกค้า</h3>
-            <p className="text-xs text-on-surface/45 font-semibold">ลูกค้าสแกนเพื่อดูคิวรอและสนามที่กำลังตีอยู่</p>
-          </div>
-        </div>
-
-        <ShareLink url={queueUrl} title={groupName || 'คิวแบดมินตัน'} caption="สแกนดูคิวและสนาม" filename="queue-qrcode.png" size={190} />
-
-        <div className="mt-5 space-y-1.5 text-sm text-on-surface/50">
-          <p className="font-semibold">✅ แสดงทุกสนาม คิวถัดไป และรายชื่อคนที่รอลงสนาม · ค้นหาชื่อตัวเองได้</p>
-          <p className="font-semibold">✅ อัปเดตอัตโนมัติทุก 20 วินาที · ไม่ต้องล็อกอิน ดูได้ทุกคน</p>
-        </div>
-      </section>
-        </div>
-      )}
-
-      {/* 4) หาสมาชิก */}
-      {curCat === 'listing' && !isHelper && (
-        <div className="space-y-8">
-      {!isHelper && <ListingEditor />}
-
-        </div>
-      )}
-
-      {/* ปุ่มจัดการข้อมูล: ต่อท้ายแท็บก๊วนและบัญชี */}
-      {curCat === 'general' && !isHelper && (
-        <div className="space-y-8">
-      {/* System Maintenance Section */}
-      {!isHelper && <section className="bg-white rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm border border-on-surface/5 space-y-6">
-        <h3 className="text-sm font-black uppercase tracking-widest text-on-surface/40">จัดการข้อมูล</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <button onClick={onSeedMockHistory} 
-            className="flex items-center justify-between p-6 bg-secondary/5 hover:bg-secondary/10 rounded-3xl transition-all group border-none">
-            <div className="text-left">
-              <p className="text-sm font-black text-secondary uppercase leading-tight">Mock Data</p>
-              <p className="text-xs text-on-surface/45 font-semibold">สร้างข้อมูลจำลอง</p>
-            </div>
-            <Plus size={20} className="text-secondary group-hover:scale-125 transition-all" />
-          </button>
-          <button onClick={onResetDay} 
-            className="flex items-center justify-between p-6 bg-error/5 hover:bg-error/10 rounded-3xl transition-all group border-none">
-            <div className="text-left">
-              <p className="text-sm font-black text-error uppercase leading-tight">Reset Day</p>
-              <p className="text-xs text-on-surface/45 font-semibold">เริ่มวันใหม่/ล้างกระดาน</p>
-            </div>
-            <RefreshCw size={20} className="text-error group-hover:rotate-180 transition-all duration-500" />
-          </button>
-          <button onClick={onFactoryReset} 
-            className="flex items-center justify-between p-6 bg-error/5 hover:bg-error/10 rounded-3xl transition-all group border-none">
-            <div className="text-left">
-              <p className="text-sm font-black text-error uppercase leading-tight">Factory Reset</p>
-              <p className="text-xs text-on-surface/45 font-semibold">ลบข้อมูลทั้งหมดถาวร</p>
-            </div>
-            <Trash2 size={20} className="text-error group-hover:scale-125 transition-all" />
-          </button>
-        </div>
-      </section>}
-
-        </div>
-      )}
+      </div>
     </div>
   );
 }

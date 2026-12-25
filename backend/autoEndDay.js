@@ -25,12 +25,14 @@ async function endDayForGroup(gid, dryRun) {
     const gameHistory = Array.isArray(st.gameHistory) ? st.gameHistory : [];
     const paymentHistory = Array.isArray(st.paymentHistory) ? st.paymentHistory : [];
     const sessionHistory = Array.isArray(st.sessionHistory) ? st.sessionHistory : [];
-    const hasActivity = !!st.sessionStartDate || gameHistory.length > 0 || paymentHistory.length > 0;
+    // มีคนค้างจ่าย (เช่น ซื้อน้ำแต่ยังไม่ได้ตี) ก็ต้องเก็บประวัติ ไม่งั้นยอดค้างหาย
+    const hasDebt = members.some(m => (m?.balance || 0) > 0);
+    const hasActivity = !!st.sessionStartDate || gameHistory.length > 0 || paymentHistory.length > 0 || hasDebt;
     if (!hasActivity) { await conn.rollback(); return false; }
     if (dryRun) { await conn.rollback(); return { gid, games: gameHistory.length, payments: paymentHistory.length, members: members.length }; }
 
     const now = Date.now();
-    const archived = (gameHistory.length > 0 || paymentHistory.length > 0) ? {
+    const archived = (gameHistory.length > 0 || paymentHistory.length > 0 || hasDebt) ? {
       id: Math.random().toString(36).slice(2, 11),
       date: Number(st.sessionStartDate) || now,
       gameHistory, paymentHistory,

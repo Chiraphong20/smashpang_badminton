@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Ico } from './Ico';
+import { ShuttleIcon } from './ShuttleIcon';
+import { Lock } from 'lucide-react';
 import { AuthShell, authGhost, authPrimary } from './AuthShell';
 import { AuthPage } from './AuthPage';
 import { enterGroupAsOwner, getUserToken, clearUserToken, formatSlot, ListingSlot } from '../lib/api';
@@ -26,7 +29,7 @@ export function GroupEntry({ gid, groupName, schedule, onEntered }: Props) {
   if (state === 'checking') {
     return (
       <div className="fixed inset-0 bg-background flex flex-col items-center justify-center gap-3">
-        <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center animate-pulse text-3xl">🏸</div>
+        <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center animate-pulse text-3xl text-primary"><Ico i={ShuttleIcon} /></div>
         <p className="font-bold text-on-surface/50">กำลังเข้าก๊วน {groupName}...</p>
       </div>
     );
@@ -45,7 +48,7 @@ export function GroupEntry({ gid, groupName, schedule, onEntered }: Props) {
   return (
     <AuthShell topLeft={<a href={window.location.pathname} className="text-sm font-bold text-gray-500 hover:text-gray-900">← หน้าแรก</a>}>
       <div className="space-y-6 text-center">
-        <div className="w-16 h-16 mx-auto rounded-full bg-amber-50 flex items-center justify-center text-3xl">🔒</div>
+        <div className="w-16 h-16 mx-auto rounded-full bg-amber-50 flex items-center justify-center text-3xl text-amber-600"><Ico i={Lock} /></div>
         <div className="space-y-2">
           <h2 className="font-headline font-black text-2xl text-gray-900">บัญชีนี้เข้าก๊วนนี้ไม่ได้</h2>
           <p className="text-gray-500 text-sm">ก๊วน "{groupName}" เข้าได้เฉพาะบัญชีของเจ้าของก๊วนเท่านั้น</p>

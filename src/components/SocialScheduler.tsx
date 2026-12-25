@@ -697,7 +697,7 @@ export function SocialScheduler() {
                 }}
                 className="px-3 py-1.5 rounded-xl bg-background hover:bg-primary/10 hover:text-primary text-xs font-bold transition-colors border border-on-surface/5"
               >
-                ✨ {p.label}
+                {p.label}
               </button>
             ))}
           </div>

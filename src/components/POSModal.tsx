@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { X, Plus, Minus, Search, ShoppingCart, User, CreditCard } from 'lucide-react';
+import { X, Plus, Minus, Search, ShoppingCart, User, CreditCard, Gift, RotateCcw, ShoppingBag } from 'lucide-react';
+import { Ico } from './Ico';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { Member, Snack, RANK_COLORS } from '../types';
@@ -219,7 +220,7 @@ export function POSModal({ member, snacks, onAddSnack, onClose, treatFor, onClea
             </div>
             {treatFor && (
               <div className="mt-3 flex items-center gap-2 bg-orange-500/10 border border-orange-500/20 rounded-2xl px-3 py-2">
-                <span className="text-lg shrink-0">🎁</span>
+                <Gift size={18} className="text-orange-600 shrink-0" />
                 <p className="flex-1 text-xs font-bold text-orange-600 leading-tight">
                   กำลังเสียน้ำให้ <span className="font-black">{treatFor.name}</span> — {member.name} จ่ายให้
                 </p>
@@ -262,7 +263,7 @@ export function POSModal({ member, snacks, onAddSnack, onClose, treatFor, onClea
                       {item.snack.image ? (
                         <img src={item.snack.image} alt={item.snack.name} className="w-full h-full object-contain p-1" />
                       ) : (
-                        <span className="text-2xl">{item.snack.icon}</span>
+                        <span className="text-2xl">{item.snack.id.startsWith('custom-') ? <Ico i={item.snack.price < 0 ? RotateCcw : ShoppingBag} className="text-on-surface/50" /> : item.snack.icon}</span>
                       )}
                     </div>
                     <div className="flex-1 min-w-0">

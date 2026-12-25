@@ -5,7 +5,6 @@
  */
 
 export type PromoScene = {
-  emoji: string;
   tag: string;
   headline: string; // ขึ้นบรรทัดใหม่ด้วย \n
   sub: string;
@@ -76,7 +75,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, s: PromoScene, mascot: HTMLIma
   ctx.fillStyle = c.accent; rr(ctx, 50, 90, w1, 52, 26); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.fillText('SMASHPANG', 72, 126);
   ctx.font = `800 24px ${body}`;
-  const tagTxt = `${s.emoji} ${s.tag}`;
+  const tagTxt = s.tag;
   const w2 = ctx.measureText(tagTxt).width + 44;
   ctx.fillStyle = '#fff'; rr(ctx, 50 + w1 + 14, 90, w2, 52, 26); ctx.fill();
   ctx.fillStyle = c.ink; ctx.fillText(tagTxt, 50 + w1 + 36, 126);
@@ -115,7 +114,8 @@ function drawFrame(ctx: CanvasRenderingContext2D, s: PromoScene, mascot: HTMLIma
     ctx.shadowColor = 'rgba(0,0,0,.08)'; ctx.shadowOffsetY = 6;
     ctx.fillStyle = '#fff'; rr(ctx, 50, y, W - 220, 90, 26); ctx.fill();
     ctx.shadowColor = 'transparent';
-    ctx.fillStyle = c.accent; ctx.font = `900 40px ${body}`; ctx.fillText('✓', 76, y + 60);
+    ctx.strokeStyle = c.accent; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(78, y + 46); ctx.lineTo(90, y + 58); ctx.lineTo(112, y + 34); ctx.stroke();
     ctx.fillStyle = c.ink; ctx.font = `800 30px ${body}`;
     let txt = b;
     while (ctx.measureText(txt).width > W - 220 - 130 && txt.length > 1) txt = txt.slice(0, -1);

@@ -1,7 +1,7 @@
 import React from 'react';
 
 // ไอคอนลูกแบดมินตัน (หัวคอร์ก + ขนลูก) — ใช้แทน lucide icon ได้ (รับ size / className / style)
-export function ShuttleIcon({ size = 24, className, style, strokeWidth = 2 }: { size?: number; className?: string; style?: React.CSSProperties; strokeWidth?: number }) {
+export function ShuttleIcon({ size = 24, className, style, strokeWidth = 2 }: { size?: number | string; className?: string; style?: React.CSSProperties; strokeWidth?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth}
       strokeLinecap="round" strokeLinejoin="round" className={className} style={style} aria-hidden="true">

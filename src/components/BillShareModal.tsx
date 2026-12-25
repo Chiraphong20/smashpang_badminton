@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Ico } from './Ico';
+import { ShuttleIcon } from './ShuttleIcon';
 import { format } from 'date-fns';
-import { Check, ImageDown, Share2, SlidersHorizontal, X } from 'lucide-react';
+import { Check, ImageDown, Share2, SlidersHorizontal, X, CalendarDays, CheckCircle2, Clock, Plus, Users } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Member, MODE_LABELS, SessionMode } from '../types';
 import { PromptPayQR } from './PromptPayQR';
@@ -209,7 +211,7 @@ export function BillShareModal({
         {/* Modal Header */}
         <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-on-surface/8 shrink-0">
           <div>
-            <h3 className="font-headline font-black text-lg leading-tight">🧾 การ์ดสรุปบิลเซสชัน</h3>
+            <h3 className="font-headline font-black text-lg leading-tight">การ์ดสรุปบิลเซสชัน</h3>
             <p className="text-xs font-semibold text-on-surface/45">ปรับการ์ดที่ต้องการแสดงก่อนบันทึกรูปส่งเข้า LINE</p>
           </div>
           <button
@@ -248,7 +250,7 @@ export function BillShareModal({
                           : 'bg-background text-on-surface/50 border-on-surface/10 hover:border-primary/30'
                       )}
                     >
-                      <span>{active ? '✓' : '+'}</span>
+                      <span>{active ? <Ico i={Check} /> : <Ico i={Plus} />}</span>
                       <span>{t.label}</span>
                     </button>
                   );
@@ -279,7 +281,7 @@ export function BillShareModal({
                     </button>
                   )}
                   {savedNameFlash && (
-                    <span className="shrink-0 text-xs font-black text-emerald-600">บันทึกแล้ว ✓</span>
+                    <span className="shrink-0 text-xs font-black text-emerald-600"><Ico i={Check} /> บันทึกแล้ว</span>
                   )}
                 </div>
               </div>
@@ -311,7 +313,7 @@ export function BillShareModal({
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#7ac70c] text-[#111c4e] text-[10px] font-black tracking-wide">
-                      🏸 SMASHPANG
+                      <Ico i={ShuttleIcon} /> SMASHPANG
                     </span>
                     {mode && (
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white/15 text-white/90 text-[10px] font-bold">
@@ -325,9 +327,9 @@ export function BillShareModal({
                   </h4>
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-semibold text-white/75">
-                    <span>📅 {format(sessionDate, 'dd/MM/yyyy · HH:mm น.')}</span>
+                    <span><Ico i={CalendarDays} /> {format(sessionDate, 'dd/MM/yyyy · HH:mm น.')}</span>
                     <span>•</span>
-                    <span>👥 {todayPlayerCount} คน · {totalGames} เกม</span>
+                    <span><Ico i={Users} /> {todayPlayerCount} คน · {totalGames} เกม</span>
                   </div>
                 </div>
 
@@ -380,14 +382,14 @@ export function BillShareModal({
               {vis.showPendingList && (
                 pendingMembers.length === 0 ? (
                   <div className="rounded-2xl bg-emerald-50 border border-emerald-200 py-3.5 px-4 flex items-center justify-center gap-2 shadow-sm">
-                    <span className="text-lg">🎉</span>
+                    <CheckCircle2 size={20} className="text-emerald-600" />
                     <p className="font-black text-sm text-emerald-700">ทุกคนชำระครบเรียบร้อยแล้ว!</p>
                   </div>
                 ) : (
                   <div className="rounded-2xl bg-white border border-rose-100 p-3.5 space-y-2.5 shadow-sm">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-black text-rose-600 flex items-center gap-1.5">
-                        <span>⏳</span>
+                        <Clock size={14} />
                         <span>ลูกค้าที่ค้างชำระ ({pendingMembers.length} คน)</span>
                       </p>
                       <span className="text-[11px] font-black text-rose-600/80 tabular-nums">
@@ -426,14 +428,14 @@ export function BillShareModal({
                 <div className="rounded-2xl bg-white border border-sky-100 p-4 shadow-sm flex flex-col items-center gap-2">
                   <PromptPayQR id={promptPay!.id} name={trimmedAccountName} size={145} />
                   <p className="text-[11px] font-bold text-on-surface/45 text-center">
-                    สแกนโอนแล้วส่งสลิปในแชทกลุ่มได้เลย 🏸
+                    สแกนโอนแล้วส่งสลิปในแชทกลุ่มได้เลย
                   </p>
                 </div>
               )}
 
               {/* Card Footer Branding */}
               <div className="flex items-center justify-between gap-2 pt-1 text-[11px] font-bold text-[#1b2a6b]/55">
-                <span>🏸 จัดระบบก๊วนโดย SmashPang</span>
+                <span><Ico i={ShuttleIcon} /> จัดระบบก๊วนโดย SmashPang</span>
                 <span>{appHostLabel()}</span>
               </div>
             </div>

@@ -126,7 +126,7 @@ export function GettingStarted({ gid, steps, ready, established }: { gid: string
                         <button onClick={() => toggle(s.id)} className="mt-2 ml-2 px-3 py-2 rounded-xl text-xs font-bold text-on-surface/40 hover:text-on-surface/70 hover:bg-on-surface/5">ข้ามขั้นนี้</button>
                       )}
                     </div>
-                    {isNext && !d && <span className="absolute -top-2.5 right-3 px-2.5 py-0.5 rounded-full bg-primary text-white text-[10px] font-black shadow">ทำขั้นนี้ต่อ 👇</span>}
+                    {isNext && !d && <span className="absolute -top-2.5 right-3 px-2.5 py-0.5 rounded-full bg-primary text-white text-[10px] font-black shadow">ทำขั้นนี้ต่อ</span>}
                   </div>
                 );
               })}

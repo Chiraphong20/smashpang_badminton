@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Ico } from './Ico';
 import { X, Check } from 'lucide-react';
 import { THEMES, getTheme, setTheme } from '../lib/themes';
 import { cn } from '../lib/utils';
@@ -11,11 +12,11 @@ export function ThemePicker({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-[600] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h3 className="font-headline font-black text-xl text-primary">🎨 ธีมสี</h3>
+          <h3 className="font-headline font-black text-xl text-primary">ธีมสี</h3>
           <button onClick={onClose} aria-label="ปิด" className="w-8 h-8 rounded-full bg-background flex items-center justify-center"><X size={16} /></button>
         </div>
         <button onClick={() => pick('auto')} className={cn('w-full py-3 rounded-2xl font-black text-sm border-2', cur === 'auto' ? 'bg-primary text-white border-primary' : 'border-primary/15 text-primary')}>
-          ตามโหมดก๊วน (อัตโนมัติ) {cur === 'auto' && '✓'}
+          ตามโหมดก๊วน (อัตโนมัติ) {cur === 'auto' && <Ico i={Check} />}
         </button>
         <div className="grid grid-cols-5 gap-3">
           {THEMES.map(t => (

@@ -1,8 +1,10 @@
 import React from 'react';
+import { Ico } from './Ico';
+import { ShuttleIcon } from './ShuttleIcon';
 import { GameRecord, Member, PaymentRecord, RANK_COLORS, SessionRecord, PlayerProfile } from '../types';
 import { SlotCard } from './CourtsTab';
 import { sessionPlayerIds } from '../lib/sessionStats';
-import { History, LayoutDashboard, Trophy, Clock, X, Check, Banknote, ShoppingCart, ChevronDown, ChevronUp, Calendar, Search, User } from 'lucide-react';
+import { History, LayoutDashboard, Trophy, Clock, X, Check, Banknote, ShoppingCart, ChevronDown, ChevronUp, Calendar, Search, User, Pencil } from 'lucide-react';
 import { format } from 'date-fns';
 import { th } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'motion/react';
@@ -101,7 +103,7 @@ function EditGameModal({ game, members, profiles = {}, onSave, onClose }: { game
               ] as [GameResult, string, string, string][]).map(([v, label, on, off]) => (
                 <button key={String(v)} onClick={() => setResult(v)}
                   className={cn('h-12 rounded-2xl font-black text-sm transition-all active:scale-95', result === v ? on + ' shadow-md' : off)}>
-                  {result === v && '✓ '}{label}
+                  {result === v && <Ico i={Check} />} {label}
                 </button>
               ))}
             </div>
@@ -525,8 +527,8 @@ export function LogsTab({ gameHistory, sessionHistory, members, paymentHistory, 
                       {resultOf(game) === 'A' ? 'ทีม A ชนะ' : resultOf(game) === 'B' ? 'ทีม B ชนะ' : 'เสมอ'}
                     </span>
                   )}
-                  <button onClick={() => setEditingGame(game)} className="text-xs font-bold text-primary hover:underline">
-                    ✏️ แก้ไขยอด/ผู้เล่น
+                  <button onClick={() => setEditingGame(game)} className="px-3 py-2.5 rounded-xl bg-primary/5 text-xs font-bold text-primary whitespace-nowrap hover:bg-primary/10">
+                    <Ico i={Pencil} /> แก้ไขยอด/ผู้เล่น
                   </button>
                 </div>
 
@@ -563,7 +565,7 @@ export function LogsTab({ gameHistory, sessionHistory, members, paymentHistory, 
                 <div className="flex items-center gap-6 shrink-0 md:border-l md:border-on-surface/5 md:pl-6 text-right">
                   <div>
                     <p className="text-xs font-semibold text-on-surface/40">ใช้ลูก</p>
-                    <p className="font-headline font-black text-xl">🏸 {game.shuttlesUsed}</p>
+                    <p className="font-headline font-black text-xl"><Ico i={ShuttleIcon} /> {game.shuttlesUsed}</p>
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-on-surface/40">รวม/คน</p>

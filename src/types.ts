@@ -77,11 +77,11 @@ export interface ModeConfig {
 }
 
 // ธีมสีประจำโหมด — ใช้ทั้งหน้าเลือกโหมด และเปลี่ยนสีหลักของทั้งแอป (ดู [data-mode] ใน index.css)
-export const MODE_THEME: Record<SessionMode, { emoji: string; desc: string; color: string; soft: string; colorName: string }> = {
-  perGame: { emoji: '🏸', desc: 'ค่าคอร์ดครั้งเดียว + ค่าลูกตามเกมที่ตี', color: '#1b2a6b', soft: '#e8ebf8', colorName: 'กรมท่า' },
-  buffet: { emoji: '🎟️', desc: 'ราคาเดียว ตีกี่เกมก็ได้ ดูจำนวนเกมเพื่อเฉลี่ยให้เท่ากัน', color: '#ea580c', soft: '#fff1e6', colorName: 'ส้ม' },
-  split: { emoji: '➗', desc: 'รวมค่าสนาม + ค่าลูก แล้วหารเท่ากันทุกคน', color: '#5b21b6', soft: '#f1eafc', colorName: 'ม่วง' },
-  fun: { emoji: '🔀', desc: 'สุ่มจับคู่เพื่อนตีเฮฮา ไม่คิดเงิน บันทึกแพ้/ชนะ/เสมอ ดูอันดับ', color: '#0f766e', soft: '#e3f6f3', colorName: 'เขียวเทอร์ควอยซ์' },
+export const MODE_THEME: Record<SessionMode, { desc: string; color: string; soft: string; colorName: string }> = {
+  perGame: { desc: 'ค่าคอร์ดครั้งเดียว + ค่าลูกตามเกมที่ตี', color: '#1b2a6b', soft: '#e8ebf8', colorName: 'กรมท่า' },
+  buffet: { desc: 'ราคาเดียว ตีกี่เกมก็ได้ ดูจำนวนเกมเพื่อเฉลี่ยให้เท่ากัน', color: '#ea580c', soft: '#fff1e6', colorName: 'ส้ม' },
+  split: { desc: 'รวมค่าสนาม + ค่าลูก แล้วหารเท่ากันทุกคน', color: '#5b21b6', soft: '#f1eafc', colorName: 'ม่วง' },
+  fun: { desc: 'สุ่มจับคู่เพื่อนตีเฮฮา ไม่คิดเงิน บันทึกแพ้/ชนะ/เสมอ ดูอันดับ', color: '#0f766e', soft: '#e3f6f3', colorName: 'เขียวเทอร์ควอยซ์' },
 };
 
 export const DEFAULT_MODE_CONFIG: ModeConfig = {
@@ -109,6 +109,8 @@ export interface PaymentRecord {
   note?: string;
   /** จ่ายพร้อมกันหลายคน: ใครถูกปิดยอดด้วยเงินก้อนนี้ และเท่าไหร่ (ผู้จ่ายเป็นรายการแรก) */
   covers?: Array<{ id: string; name: string; amount: number }>;
+  /** รับชำระยอดค้างของวันก่อนหน้า: คีย์รายการค้างที่ปิดด้วยเงินก้อนนี้ (ดู lib/unpaid.ts) */
+  settles?: string[];
   details?: {
     courtBalance: number;
     shuttleBalance: number;
@@ -218,23 +220,3 @@ export interface PlayerProfile {
 export interface AutoMatchOpts { mode: 'games' | 'rank' | 'both'; rankMode: 'near' | 'same'; ranks: Rank[] }
 export const DEFAULT_AUTO_OPTS: AutoMatchOpts = { mode: 'both', rankMode: 'near', ranks: [] };
 
-// ── Wallet: เครดิตล่วงหน้า / ยอดค้างจ่าย (PayLater) ต่อผู้เล่น — คีย์ด้วยชื่อ (ตัวพิมพ์เล็ก) เพื่อให้ข้ามวันได้ ──
-export interface WalletEntry {
-  id: string;
-  ts: number;
-  /** topup เติมเครดิต · spend หักเครดิตจ่ายบิล · debt ค้างจ่าย (PayLater) · settle ชำระหนี้ · adjust ปรับยอด */
-  type: 'topup' | 'spend' | 'debt' | 'settle' | 'adjust';
-  /** บวก = เครดิตเพิ่ม/หนี้ลด · ลบ = เครดิตลด/หนี้เพิ่ม */
-  amount: number;
-  note?: string;
-  /** รายละเอียดยอดค้าง (type = debt): ค่าสนาม / ค่าลูก / ค่าน้ำ-ขนม และจำนวนเกม */
-  parts?: { court: number; shuttle: number; snack: number; games: number };
-}
-export interface WalletAccount {
-  name: string;
-  /** บวก = มีเครดิต · ลบ = ค้างจ่าย */
-  balance: number;
-  entries: WalletEntry[];
-}
-export type WalletState = Record<string, WalletAccount>;
-export const walletKey = (name: string) => name.trim().toLowerCase();

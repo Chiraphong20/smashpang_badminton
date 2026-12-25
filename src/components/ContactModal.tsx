@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { authField, authPrimary, authGhost } from './AuthShell';
+import { SwitchRow } from './SettingsUI';
 import { Me, userApi } from '../lib/api';
 
 // ───────────────────────── ป๊อปอัปข้อมูลติดต่อ (หลังสมัคร/เข้าครั้งแรก) ─────────────────────────
@@ -24,7 +25,7 @@ export function ContactModal({ me, onClose }: { me: Me; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-[600] bg-black/50 flex items-center justify-center p-4">
       <form onSubmit={e => { e.preventDefault(); save(); }} className="bg-white rounded-2xl w-full max-w-md p-6 space-y-3 max-h-[92vh] overflow-y-auto">
-        <h3 className="font-headline font-black text-2xl text-gray-900 text-center">👤 ข้อมูลติดต่อของคุณ</h3>
+        <h3 className="font-headline font-black text-2xl text-gray-900 text-center">ข้อมูลติดต่อของคุณ</h3>
         <p className="text-xs text-gray-500 text-center">ใช้เติมช่องทางติดต่อในประกาศหาสมาชิกให้อัตโนมัติ · ข้ามไปก่อนได้</p>
         <label className="block text-sm font-bold text-gray-700">ชื่อผู้จัด / Admin
           <input className={`${authField} mt-1`} value={name} onChange={e => setName(e.target.value)} maxLength={60} placeholder="เช่น คุณแมก" />
@@ -32,15 +33,11 @@ export function ContactModal({ me, onClose }: { me: Me; onClose: () => void }) {
         <label className="block text-sm font-bold text-gray-700">เบอร์โทรศัพท์
           <input className={`${authField} mt-1`} value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" maxLength={20} placeholder="08x-xxx-xxxx" />
         </label>
-        <label className="flex items-center gap-2 text-sm text-gray-700 font-semibold">
-          <input type="checkbox" checked={showPhone} onChange={e => setShowPhone(e.target.checked)} className="w-4 h-4" /> แสดงเบอร์โทรในหน้าค้นหาก๊วน
-        </label>
+        <SwitchRow title="แสดงเบอร์โทรในหน้าค้นหาก๊วน" checked={showPhone} onChange={setShowPhone} />
         <label className="block text-sm font-bold text-gray-700">Line ID
           <input className={`${authField} mt-1`} value={line} onChange={e => setLine(e.target.value)} maxLength={60} autoCapitalize="none" placeholder="Line ID" />
         </label>
-        <label className="flex items-center gap-2 text-sm text-gray-700 font-semibold">
-          <input type="checkbox" checked={showLine} onChange={e => setShowLine(e.target.checked)} className="w-4 h-4" /> แสดง LINE ในหน้าค้นหาก๊วน
-        </label>
+        <SwitchRow title="แสดง LINE ในหน้าค้นหาก๊วน" checked={showLine} onChange={setShowLine} />
         {error && <p className="text-sm font-bold text-red-500">{error}</p>}
         <div className="flex gap-3 pt-2">
           <button type="button" disabled={busy} onClick={() => save(true)} className={authGhost}>ข้ามไปก่อน</button>

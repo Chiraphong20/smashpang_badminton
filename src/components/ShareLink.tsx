@@ -33,7 +33,7 @@ export function ShareLink({ url, title, caption, filename, size = 180 }: { url: 
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#1b2a6b'; g.fillRect(0, 0, W, 130);
     g.fillStyle = '#ffffff'; g.font = 'bold 56px "Prompt", "Leelawadee UI", Tahoma, sans-serif'; g.textAlign = 'center';
-    g.fillText('🏸 ' + title, W / 2, 85, W - 80);
+    g.fillText(title, W / 2, 85, W - 80);
     g.drawImage(img, (W - 720) / 2, 190, 720, 720);
     g.fillStyle = '#1b2a6b'; g.font = 'bold 44px "Prompt", "Leelawadee UI", Tahoma, sans-serif';
     if (caption) g.fillText(caption, W / 2, 985, W - 80);

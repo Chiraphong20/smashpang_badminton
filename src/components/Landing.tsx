@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ModeIcon } from './Ico';
 import { InstallApp } from './InstallApp';
 import { motion, AnimatePresence } from 'motion/react';
 import { ArrowRight, Users, Wallet, Trophy, MonitorSmartphone, ListChecks, ClipboardPaste } from 'lucide-react';
@@ -52,16 +53,16 @@ export function Landing() {
   return (
     <div className="min-h-screen bg-background text-gray-900 transition-colors duration-500">
       <nav className="sticky top-0 z-10 bg-background/90 backdrop-blur border-b border-primary/10">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex gap-3 items-center justify-between">
           <a href={base} className="font-headline font-black text-2xl text-primary">Smash<span className="text-primary-container">Pang</span></a>
-          <div className="flex items-center gap-2 sm:gap-6 text-sm font-bold">
+          <div className="flex items-center gap-1 sm:gap-6 text-sm font-bold whitespace-nowrap">
             <a href="#modes" className="hidden md:block text-gray-500 hover:text-gray-900">รูปแบบก๊วน</a>
             <a href="#features" className="hidden md:block text-gray-500 hover:text-gray-900">ฟีเจอร์</a>
             <a href="#guide" className="hidden sm:block text-gray-500 hover:text-gray-900">คู่มือ</a>
             {hasContact() && <a href="#contact" className="hidden md:block text-gray-500 hover:text-gray-900">ติดต่อ</a>}
-            <a href="?find" className="text-gray-500 hover:text-gray-900">หาก๊วน</a>
-            <a href="?account" className="text-gray-500 hover:text-gray-900">เจ้าของก๊วน</a>
-            <a href="?join" className="px-5 py-2.5 rounded-xl bg-primary text-white hover:brightness-110">เข้าสู่ระบบ</a>
+            <a href="?find" className="px-2 py-2.5 sm:px-0 text-gray-500 hover:text-gray-900">หาก๊วน</a>
+            <a href="?account" className="hidden sm:block text-gray-500 hover:text-gray-900">เจ้าของก๊วน</a>
+            <a href="?join" className="px-4 sm:px-5 py-2.5 rounded-xl bg-primary text-white hover:brightness-110">เข้าสู่ระบบ</a>
           </div>
         </div>
       </nav>
@@ -96,7 +97,7 @@ export function Landing() {
                 className="absolute inset-0 m-auto h-[88%] w-auto max-w-[90%] object-contain drop-shadow-2xl" />
             </AnimatePresence>
             <span className="absolute left-4 top-4 px-4 py-1.5 rounded-full text-white text-sm font-black shadow-md" style={{ backgroundColor: shown.color }}>
-              {shown.emoji} โหมด{MODE_LABELS[mode]}
+              <ModeIcon mode={mode} /> โหมด{MODE_LABELS[mode]}
             </span>
           </div>
           <div className="grid grid-cols-4 gap-3">
@@ -135,7 +136,7 @@ export function Landing() {
                     <img src={`/modes/${m}-mascot.webp`} alt={`ตัวการ์ตูนโหมด${MODE_LABELS[m]}`} draggable={false} className="relative h-40 w-auto object-contain drop-shadow-lg" />
                   </div>
                   <div className="p-5 space-y-2">
-                    <h3 className="font-headline font-black text-2xl" style={{ color: t.color }}>{t.emoji} {MODE_LABELS[m]}</h3>
+                    <h3 className="font-headline font-black text-2xl" style={{ color: t.color }}><ModeIcon mode={m} /> {MODE_LABELS[m]}</h3>
                     <p className="text-sm text-gray-500">{MODE_TAGLINE[m]}</p>
                   </div>
                 </button>

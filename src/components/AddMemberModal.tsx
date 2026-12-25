@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { X } from 'lucide-react';
+import { Ico } from './Ico';
+import { X, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { Rank, RANKS, RANK_COLORS, RANK_LEVEL_LABELS } from '../types';
@@ -120,7 +121,7 @@ export function AddMemberModal({ open, onClose, onAdd, existingNames, rankMemory
               {added.length > 0 && (
                 <div className="rounded-2xl bg-primary/5 px-4 py-3">
                   <p className="text-xs font-black text-primary mb-1.5">เพิ่มแล้ว {added.length} คน</p>
-                  <div className="flex flex-wrap gap-1.5">{added.map(n => <span key={n} className="px-2.5 py-1 rounded-full bg-white text-sm font-bold text-on-surface/70 border border-primary/10">{n} ✓</span>)}</div>
+                  <div className="flex flex-wrap gap-1.5">{added.map(n => <span key={n} className="px-2.5 py-1 rounded-full bg-white text-sm font-bold text-on-surface/70 border border-primary/10">{n} <Ico i={Check} className="text-emerald-600" /></span>)}</div>
                 </div>
               )}
 
