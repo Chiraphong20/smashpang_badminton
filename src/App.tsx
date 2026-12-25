@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Users, LayoutDashboard, Trophy, Banknote, UserPlus, Search, ShoppingCart, History, FileText, ChevronLeft, ChevronRight, Menu, Settings, BarChart3, LogOut } from 'lucide-react';
+import { Users, LayoutDashboard, Trophy, Banknote, UserPlus, Search, ShoppingCart, History, FileText, ChevronLeft, ChevronRight, Menu, Settings, BarChart3, LogOut, Wallet as WalletIcon, Award, Palette, Command as CommandIcon, Headset } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from './lib/utils';
-import { Member, Court, Rank, RANKS, RANK_COLORS, Snack, PaymentRecord, GameRecord, SessionRecord, CourtQueueSlot, QueuePlayer, SessionMode, ModeConfig, DEFAULT_MODE_CONFIG, PlayerProfile } from './types';
+import { Member, Court, Rank, RANKS, RANK_COLORS, Snack, PaymentRecord, GameRecord, SessionRecord, CourtQueueSlot, QueuePlayer, SessionMode, ModeConfig, DEFAULT_MODE_CONFIG, PlayerProfile, WalletState } from './types';
 import { format } from 'date-fns';
 import confetti from 'canvas-confetti';
 
@@ -10,8 +10,16 @@ import { GroupEntry } from './components/GroupEntry';
 import { GroupGate } from './components/GroupGate';
 import { FindGroups } from './components/FindGroups';
 import { LegalPage, LEGAL_KEYS } from './components/LegalPage';
+import { ContactModal } from './components/ContactModal';
+import { WalletModal } from './components/WalletModal';
+import { HallOfFame } from './components/HallOfFame';
+import { CommandPalette, Command } from './components/CommandPalette';
+import { ThemePicker } from './components/ThemePicker';
+import { THEMES, getTheme, applyTheme, setTheme } from './lib/themes';
+import { addWalletEntry, walletBalance, walletTotals } from './lib/wallet';
+import { contactLink } from './lib/contact';
 import { Landing } from './components/Landing';
-import { apiFetch, apiJson, getGroupId, getToken, clearToken, clearUserToken, isQueueMode, isSignupMode, fetchGroupInfo, rememberGroup, groupUrl, formatSlot, ListingSlot, fetchPlan, PlanInfo, getGroupRole, consumeLoginHash } from './lib/api';
+import { apiFetch, apiJson, getUserToken, userApi, Me, getGroupId, getToken, clearToken, clearUserToken, isQueueMode, isSignupMode, fetchGroupInfo, rememberGroup, groupUrl, formatSlot, ListingSlot, fetchPlan, PlanInfo, getGroupRole, consumeLoginHash } from './lib/api';
 
 // กลับมาจากการเข้าสู่ระบบด้วย LINE/Facebook — เก็บ token ก่อนเรนเดอร์หน้าแรก
 consumeLoginHash();
@@ -137,6 +145,12 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
   const [quotaDismissed, setQuotaDismissed] = useState(false);
   const planAlertRef = useRef<{ msg: string; at: number }>({ msg: '', at: 0 });
   useEffect(() => { fetchPlan().then(setPlan); }, []);
+  // ข้อมูลติดต่อผู้จัด — ถามครั้งเดียวหลังเข้าก๊วน (ข้ามหรือกรอกก็ได้) เฉพาะเจ้าของที่ล็อกอินด้วยบัญชี
+  const [contactMe, setContactMe] = useState<Me | null>(null);
+  useEffect(() => {
+    if (!getUserToken()) return;
+    userApi<Me>('/me').then(r => { if (r.ok && !r.data.contactDone) setContactMe(r.data); }).catch(() => {});
+  }, []);
   const isTodayPlayer = (m: Member) => ['waiting', 'playing', 'paid'].includes(m.status) || m.gamesPlayed > 0;
   const quotaReached = !!plan && plan.plan.maxSessionsMonth != null && plan.usage.sessionsThisMonth >= plan.plan.maxSessionsMonth;
   const quotaMessage = plan ? `แพ็กเกจ "${plan.plan.name}" จัดก๊วนได้ ${plan.plan.maxSessionsMonth} ครั้งต่อเดือน และเดือนนี้ครบโควตาแล้ว` : '';
@@ -167,6 +181,13 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
   const [playerProfiles, setPlayerProfiles] = useState<Record<string, PlayerProfile>>({});
   // บัญชีพร้อมเพย์รับเงิน (ใช้สร้าง QR พร้อมยอดในหน้าเก็บเงิน)
   const [promptPay, setPromptPay] = useState<{ id: string; name: string }>({ id: '', name: '' });
+  // Wallet: เครดิต/ค้างจ่ายต่อผู้เล่น (เก็บในข้อมูลก๊วน ข้ามวันได้)
+  const [wallet, setWallet] = useState<WalletState>({});
+  const [showWallet, setShowWallet] = useState(false);
+  const [showHof, setShowHof] = useState(false);
+  const [showPalette, setShowPalette] = useState(false);
+  const [showTheme, setShowTheme] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const saveProfile = (id: string, profile: PlayerProfile) => setPlayerProfiles(prev => {
     const next = { ...prev };
     if (Object.keys(profile).length === 0) delete next[id]; else next[id] = profile;
@@ -262,6 +283,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
         setRankMemory(combinedRankMemory);
         if (loadedState?.playerProfiles) setPlayerProfiles(loadedState.playerProfiles);
         if (loadedState?.promptPay) setPromptPay({ id: '', name: '', ...loadedState.promptPay });
+        if (loadedState?.wallet && typeof loadedState.wallet === 'object') setWallet(loadedState.wallet);
 
       } catch (err) {
         console.error('Failed to load initial data from DB:', err);
@@ -278,9 +300,9 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
   useEffect(() => {
     autoSaveStateRef.current = {
       members, courts, gameHistory, paymentHistory, sessionHistory,
-      rankMemory, courtFeePerPerson, shuttlePrice, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay
+      rankMemory, courtFeePerPerson, shuttlePrice, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, wallet
     };
-  }, [members, courts, gameHistory, paymentHistory, sessionHistory, rankMemory, courtFeePerPerson, shuttlePrice, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay]);
+  }, [members, courts, gameHistory, paymentHistory, sessionHistory, rankMemory, courtFeePerPerson, shuttlePrice, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, wallet]);
 
   // เวอร์ชันล่าสุดของข้อมูลที่เครื่องนี้รู้จัก (จาก DB) — ใช้กันเครื่อง/แท็บเก่า
   // save ทับข้อมูลใหม่แบบเงียบๆ (root cause ของเคสข้อมูลวันที่ 15/08 หาย)
@@ -391,11 +413,12 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
         sessionMode,
         modeConfig,
         playerProfiles,
-        promptPay
+        promptPay,
+        wallet
       });
     }, 2000);
     return () => clearTimeout(handler);
-  }, [members, courts, gameHistory, paymentHistory, sessionHistory, courtFeePerPerson, shuttlePrice, rankMemory, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay]);
+  }, [members, courts, gameHistory, paymentHistory, sessionHistory, courtFeePerPerson, shuttlePrice, rankMemory, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, wallet]);
 
   // Debounced save MASTER DATA (Permanent members & Settings) to MySQL
   useEffect(() => {
@@ -1516,6 +1539,56 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
 
   const feat = plan?.plan.features;
   const productsOn = feat?.products !== false, promptPayOn = feat?.promptPay !== false, historyOn = feat?.history !== false, signupOn = feat?.signup !== false;
+  const walletOn = feat?.wallet !== false, hofOn = feat?.hallOfFame !== false, themesOn = feat?.themes !== false;
+  const adminContact = contactLink();
+  const walletTot = walletTotals(wallet);
+  const extraItems: { key: string; icon: any; label: string; badge: number; run: () => void }[] = [
+    walletOn && { key: 'wallet', icon: WalletIcon, label: 'Wallet & ค้างจ่าย', badge: walletTot.debtors || 0, run: () => setShowWallet(true) },
+    hofOn && historyOn && { key: 'hof', icon: Award, label: 'Hall of Fame', badge: 0, run: () => setShowHof(true) },
+    themesOn && { key: 'theme', icon: Palette, label: 'ธีมสี', badge: 0, run: () => setShowTheme(true) },
+    themesOn && { key: 'cmd', icon: CommandIcon, label: 'ค้นหาคำสั่ง (Ctrl+K)', badge: 0, run: () => setShowPalette(true) },
+  ].filter(Boolean) as any;
+
+  // ธีมสีที่เลือกไว้ (เฉพาะก๊วนที่เปิดฟีเจอร์ธีม) · ปุ่มลัด Ctrl/⌘+K เปิดช่องค้นหาคำสั่ง
+  useEffect(() => { applyTheme(themesOn ? getTheme() : 'auto'); }, [themesOn]);
+  useEffect(() => {
+    if (!themesOn) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setShowPalette(v => !v); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [themesOn]);
+
+  // ค้างไว้ก่อน (PayLater): ปิดยอดของคนที่เลือกวันนี้ แล้วบันทึกยอดค้างไว้ใน Wallet
+  const payLater = (memberId: string, otherIds: string[]) => {
+    const ids = [memberId, ...otherIds];
+    const targets = members.filter(m => ids.includes(m.id) && m.balance > 0);
+    if (targets.length === 0) return;
+    const dateTxt = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+    setWallet(prev => targets.reduce((w, m) => addWalletEntry(w, m.name, 'debt', -m.balance, `ค้างจ่าย ${dateTxt} · ${m.gamesPlayed} เกม`), prev));
+    const main = members.find(m => m.id === memberId);
+    const total = targets.reduce((n, m) => n + m.balance, 0);
+    if (main) {
+      setPaymentHistory(prev => [{
+        id: Math.random().toString(36).substr(2, 9), memberId, memberName: main.name, memberRank: main.rank, amount: 0,
+        timestamp: Date.now(), method: 'PayLater', note: `ค้างไว้ก่อน ฿${total.toLocaleString()}${targets.length > 1 ? ` (${targets.map(t => t.name).join(', ')})` : ''}`,
+      }, ...prev]);
+    }
+    setMembers(prev => prev.map(m => !ids.includes(m.id) || m.balance <= 0 ? m : ({
+      ...m, balance: 0, courtBalance: 0, shuttleBalance: 0, snackBalance: 0, snackHistory: [], shuttleCount: 0, paidCourtFee: true, status: 'paid',
+    })));
+  };
+  // หักเครดิตใน Wallet จ่ายบิล (เท่าที่มี) — ส่วนที่ไม่พอยังค้างให้รับเงินต่อ
+  const payWithCredit = (memberId: string, otherIds: string[]) => {
+    const main = members.find(m => m.id === memberId);
+    if (!main) return;
+    const total = [memberId, ...otherIds].reduce((n, id) => n + (members.find(m => m.id === id)?.balance ?? 0), 0);
+    const amount = Math.min(Math.max(0, walletBalance(wallet, main.name)), total);
+    if (amount <= 0) return;
+    processPayment(memberId, amount, 'Wallet', otherIds);
+    setWallet(prev => addWalletEntry(prev, main.name, 'spend', -amount, 'หักเครดิตจ่ายบิล'));
+  };
   const allTabs = [
     { id: 'dashboard', icon: LayoutDashboard, label: 'หน้าหลัก', hint: 'ดูยอดเงินและคนที่มาตีวันนี้' },
     { id: 'courts', icon: Trophy, label: 'จัดคอร์ท', hint: 'จัดคนลงสนาม เริ่ม/จบเกม' },
@@ -1529,6 +1602,37 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
   return (
     <>
       <PhotoViewer />
+      {contactMe && <ContactModal me={contactMe} onClose={() => setContactMe(null)} />}
+      {showWallet && walletOn && <WalletModal wallet={wallet} todayNames={members.map(m => m.name)} onChange={setWallet} onClose={() => setShowWallet(false)} />}
+      {showHof && hofOn && <HallOfFame gameHistory={gameHistory} sessionHistory={sessionHistory} paymentHistory={paymentHistory} onClose={() => setShowHof(false)} />}
+      {showTheme && themesOn && <ThemePicker onClose={() => setShowTheme(false)} />}
+      {showMore && (
+        <div className="fixed inset-0 z-[540] bg-black/50 flex items-end md:items-start md:justify-end md:p-4" onClick={() => setShowMore(false)}>
+          <div className="w-full md:w-80 bg-white rounded-t-3xl md:rounded-3xl p-4 pb-8 md:pb-4 space-y-1.5 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <p className="px-2 pb-1 text-xs font-black text-on-surface/40">เมนูเพิ่มเติม</p>
+            {extraItems.map(it => (
+              <button key={it.key} onClick={() => { setShowMore(false); it.run(); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-background text-left font-bold text-on-surface">
+                <it.icon size={20} className="text-primary shrink-0" /> <span className="flex-1">{it.label}</span>
+                {it.badge > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-black flex items-center justify-center">{it.badge}</span>}
+              </button>
+            ))}
+            {adminContact && (
+              <a href={adminContact.href} target="_blank" rel="noreferrer" className="w-full flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-background font-bold text-on-surface">
+                <Headset size={20} className="text-primary shrink-0" /> ติดต่อแอดมิน ({adminContact.label})
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+      {showPalette && themesOn && <CommandPalette onClose={() => setShowPalette(false)} commands={[
+        ...tabs.map(t => ({ id: `tab-${t.id}`, group: 'ไปที่', label: t.label, hint: t.hint, keywords: t.id, run: () => setActiveTab(t.id as Tab) })),
+        ...(walletOn ? [{ id: 'wallet', group: 'เครื่องมือ', label: 'Wallet & ค้างจ่าย', hint: walletTot.debt > 0 ? `ค้าง ฿${Math.round(walletTot.debt).toLocaleString()}` : undefined, keywords: 'wallet เครดิต ค้างจ่าย paylater หนี้', run: () => setShowWallet(true) }] : []),
+        ...(hofOn && historyOn ? [{ id: 'hof', group: 'เครื่องมือ', label: 'Hall of Fame (หอเกียรติยศ)', keywords: 'hall of fame อันดับ ราชา', run: () => setShowHof(true) }] : []),
+        { id: 'theme', group: 'เครื่องมือ', label: 'เลือกธีมสี…', keywords: 'theme สี', run: () => setShowTheme(true) },
+        ...THEMES.map(t => ({ id: `theme-${t.id}`, group: 'ธีม', label: `ธีม ${t.label}`, keywords: `theme ${t.id}`, run: () => setTheme(t.id) })),
+        { id: 'theme-auto', group: 'ธีม', label: 'ธีมตามโหมดก๊วน (อัตโนมัติ)', keywords: 'theme auto', run: () => setTheme('auto') },
+        ...(adminContact ? [{ id: 'contact', group: 'ช่วยเหลือ', label: `ติดต่อแอดมิน (${adminContact.label})`, keywords: 'ติดต่อ แอดมิน admin support', run: () => { window.open(adminContact.href, '_blank', 'noreferrer'); } }] : []),
+      ] as Command[]} />}
       {staleVersion !== null && (
         <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[600] w-[min(92vw,34rem)] bg-amber-50 border-2 border-amber-300 rounded-2xl shadow-2xl p-4 space-y-2">
           <p className="font-black text-amber-800 text-sm">⚠️ มีการแก้ข้อมูลจากอีกเครื่อง/แท็บ</p>
@@ -1703,6 +1807,24 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
               {!isSidebarCollapsed && <span>จัดการสินค้า</span>}
             </button>
 
+            {extraItems.map((it) => (
+              <button key={it.key} onClick={it.run} title={isSidebarCollapsed ? it.label : ''}
+                className={cn("relative w-full flex items-center text-white/75 font-semibold text-[15px] hover:bg-white/10 rounded-xl transition-colors",
+                  isSidebarCollapsed ? "justify-center p-3.5" : "gap-3.5 px-4 py-3")}>
+                <it.icon size={20} className="shrink-0" />
+                {!isSidebarCollapsed && <span>{it.label}</span>}
+                {it.badge > 0 && <span className={cn('min-w-5 h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-black flex items-center justify-center', isSidebarCollapsed ? 'absolute top-1.5 right-1.5' : 'ml-auto')}>{it.badge}</span>}
+              </button>
+            ))}
+            {adminContact && (
+              <a href={adminContact.href} target="_blank" rel="noreferrer" title={isSidebarCollapsed ? 'ติดต่อแอดมิน' : ''}
+                className={cn("w-full flex items-center text-white/75 font-semibold text-[15px] hover:bg-white/10 rounded-xl transition-colors",
+                  isSidebarCollapsed ? "justify-center p-3.5" : "gap-3.5 px-4 py-3")}>
+                <Headset size={20} className="shrink-0" />
+                {!isSidebarCollapsed && <span>ติดต่อแอดมิน ({adminContact.label})</span>}
+              </a>
+            )}
+
             <InstallApp variant="dark" collapsed={isSidebarCollapsed} />
 
             <button onClick={logout}
@@ -1807,6 +1929,10 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                     sessionHistory={sessionHistory}
                     onViewSession={(s) => setViewingSession(s)}
                     onProcessPayment={processPayment}
+                    walletOn={walletOn}
+                    walletCredit={(name) => walletBalance(wallet, name)}
+                    onPayLater={payLater}
+                    onPayCredit={payWithCredit}
                     onReOpen={reOpenSession}
                     onPullSession={pullSessionData}
                     isSyncing={isSyncing}
@@ -1958,6 +2084,13 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
 
           {/* Right actions */}
           <div className="flex items-center gap-1 shrink-0 ml-2">
+            {(extraItems.length > 0 || adminContact) && (
+              <button onClick={() => setShowMore(true)}
+                className="relative flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold text-on-surface/50 hover:text-primary hover:bg-primary/5 transition-all whitespace-nowrap">
+                <Menu size={17} /> เพิ่มเติม
+                {walletTot.debtors > 0 && <span className="w-2 h-2 rounded-full bg-red-500" />}
+              </button>
+            )}
             <button onClick={() => setShowManageProducts(true)}
               className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold text-on-surface/50 hover:text-primary hover:bg-primary/5 transition-all whitespace-nowrap">
               <ShoppingCart size={17} /> สินค้า
@@ -1987,6 +2120,14 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
             <ShoppingCart size={24} />
             <span className="text-[11px] font-bold">สินค้า</span>
           </button>
+          {(extraItems.length > 0 || adminContact) && (
+            <button onClick={() => setShowMore(true)}
+              className="relative flex flex-col items-center gap-1.5 px-3 py-2 rounded-2xl transition-all text-on-surface/40">
+              <Menu size={24} />
+              <span className="text-[11px] font-bold">เพิ่มเติม</span>
+              {walletTot.debtors > 0 && <span className="absolute top-1 right-2 w-2.5 h-2.5 rounded-full bg-red-500" />}
+            </button>
+          )}
         </nav>
       </div>
     </>

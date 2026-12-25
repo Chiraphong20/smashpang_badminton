@@ -108,3 +108,15 @@ html.modal-open .overflow-y-auto, html.modal-open .overflow-auto { overscroll-be
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ธีมสีที่ผู้ใช้เลือกเอง (data-theme ที่ <html>) — ชนะธีมตามโหมดก๊วน */
+:root[data-theme="navy"], :root[data-theme="navy"][data-mode] { --color-primary: #1b2a6b; --color-primary-container: #7ac70c; --color-on-primary: #eef1ff; --color-background: #f9f6f5; }
+:root[data-theme="ocean"], :root[data-theme="ocean"][data-mode] { --color-primary: #0369a1; --color-primary-container: #38bdf8; --color-on-primary: #eaf6ff; --color-background: #f1f7fb; }
+:root[data-theme="emerald"], :root[data-theme="emerald"][data-mode] { --color-primary: #047857; --color-primary-container: #34d399; --color-on-primary: #eafff6; --color-background: #f1f8f5; }
+:root[data-theme="sunset"], :root[data-theme="sunset"][data-mode] { --color-primary: #c2410c; --color-primary-container: #fb923c; --color-on-primary: #fff3ea; --color-background: #fdf6f1; }
+:root[data-theme="rose"], :root[data-theme="rose"][data-mode] { --color-primary: #be185d; --color-primary-container: #f472b6; --color-on-primary: #fff0f7; --color-background: #fcf3f7; }
+:root[data-theme="violet"], :root[data-theme="violet"][data-mode] { --color-primary: #5b21b6; --color-primary-container: #a78bfa; --color-on-primary: #f5efff; --color-background: #f7f4fc; }
+:root[data-theme="teal"], :root[data-theme="teal"][data-mode] { --color-primary: #0f766e; --color-primary-container: #2dd4bf; --color-on-primary: #eafffb; --color-background: #f1f8f7; }
+:root[data-theme="crimson"], :root[data-theme="crimson"][data-mode] { --color-primary: #b91c1c; --color-primary-container: #f87171; --color-on-primary: #fff0f0; --color-background: #fcf3f3; }
+:root[data-theme="gold"], :root[data-theme="gold"][data-mode] { --color-primary: #a16207; --color-primary-container: #facc15; --color-on-primary: #fffbe8; --color-background: #fbf8ee; }
+:root[data-theme="slate"], :root[data-theme="slate"][data-mode] { --color-primary: #334155; --color-primary-container: #94a3b8; --color-on-primary: #f1f5f9; --color-background: #f4f5f7; }

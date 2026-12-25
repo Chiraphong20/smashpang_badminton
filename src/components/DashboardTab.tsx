@@ -36,6 +36,11 @@ interface Props {
   sessionHistory: SessionRecord[];
   onViewSession: (s: SessionRecord) => void;
   onProcessPayment: (memberId: string, amount: number, method?: string, otherMemberIds?: string[]) => void;
+  /** Wallet / PayLater (เปิดเมื่อก๊วนเปิดฟีเจอร์ wallet) */
+  walletOn?: boolean;
+  walletCredit?: (name: string) => number;
+  onPayLater?: (memberId: string, otherMemberIds: string[]) => void;
+  onPayCredit?: (memberId: string, otherMemberIds: string[]) => void;
   onReOpen: (memberId: string) => void;
   onUpdateSnackPrice: (memberId: string, index: number, price: number) => void;
   onPullSession: (date: string) => Promise<any>;
@@ -78,7 +83,10 @@ interface Props {
 
 
 // Modal showing a player's checkout details (snacks, games, and payment)
-function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [], initialOthers = [], onUpdateRank, onRemoveSnack, onUpdateSnackPrice, onPay, onReOpen, isReadOnly, onClose, promptPay }: {
+function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [], initialOthers = [], onUpdateRank, onRemoveSnack, onUpdateSnackPrice, onPay, onReOpen, isReadOnly, onClose, promptPay, credit = 0, onPayLater, onPayCredit }: {
+  credit?: number;
+  onPayLater?: (otherMemberIds: string[]) => void;
+  onPayCredit?: (otherMemberIds: string[]) => void;
   promptPay?: { id: string; name: string };
   member: Member;
   gameHistory: GameRecord[];
@@ -496,6 +504,24 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
             )
           )}
 
+          {/* Wallet: ค้างไว้ก่อน (PayLater) / หักเครดิต */}
+          {!isReadOnly && member.status !== 'paid' && totalBalance > 0 && (onPayLater || (onPayCredit && credit > 0)) && (
+            <div className="flex flex-col sm:flex-row gap-2">
+              {onPayCredit && credit > 0 && (
+                <button onClick={() => onPayCredit(selectedOthers)}
+                  className="flex-1 py-3 rounded-2xl bg-green-50 text-green-700 border-2 border-green-200 font-black text-sm hover:bg-green-100 transition-colors">
+                  👛 หักเครดิต ฿{Math.min(credit, totalBalance).toLocaleString()} (มี ฿{credit.toLocaleString()})
+                </button>
+              )}
+              {onPayLater && (
+                <button onClick={() => { if (confirm(`บันทึกค้างจ่าย ฿${totalBalance.toLocaleString()} ไว้ใน Wallet ของ ${member.name}${selectedOthers.length ? ' (และคนที่จ่ายรวม)' : ''} แล้วปิดยอดวันนี้?`)) onPayLater(selectedOthers); }}
+                  className="flex-1 py-3 rounded-2xl bg-amber-50 text-amber-700 border-2 border-amber-200 font-black text-sm hover:bg-amber-100 transition-colors">
+                  🕒 ค้างไว้ก่อน (PayLater)
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Warning for negative amounts */}
           {!isReadOnly && displayAmount < 0 && (
             <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-2xl flex items-center gap-3">
@@ -624,7 +650,7 @@ export function DashboardTab({
   members, courts, snacks, paymentHistory, gameHistory,
   onAddSnack, onUpdateRank, onRemoveSnack, onUpdateSnackPrice, viewingSession, onCloseSession,
   sessionHistory, onViewSession,
-  onProcessPayment, onReOpen, onPullSession,
+  onProcessPayment, onReOpen, onPullSession, walletOn = false, walletCredit, onPayLater, onPayCredit,
   onAddCourt, isSidebarCollapsed, onCheckIn, onRemove, onResetDay,
   onClearBoard, onUpdateGame,
   isSyncing, onImportLine,
@@ -1744,6 +1770,9 @@ export function DashboardTab({
             onRemoveSnack={onRemoveSnack}
             onUpdateSnackPrice={onUpdateSnackPrice}
             isReadOnly={isReadOnly}
+            credit={walletOn && walletCredit ? Math.max(0, walletCredit(activeCheckoutMember.name)) : 0}
+            onPayLater={walletOn && onPayLater ? (otherIds) => { onPayLater(activeCheckoutMember.id, otherIds); setSelectedMemberId(null); setBulkCheckoutInfo(null); setCheckedIds([]); } : undefined}
+            onPayCredit={walletOn && onPayCredit ? (otherIds) => { onPayCredit(activeCheckoutMember.id, otherIds); setSelectedMemberId(null); setBulkCheckoutInfo(null); setCheckedIds([]); } : undefined}
             onPay={(amount, otherIds) => {
               onProcessPayment(activeCheckoutMember.id, amount, 'Cash', otherIds);
               setSelectedMemberId(null);

@@ -5,6 +5,7 @@ import { hashPin, verifyPin, issueToken, issueUserToken, hashSecret, userIdFromR
 import { effectivePlan, usageFor, sanitizeOverrides, mountAdminPlans, monthStartMs } from './plans.js';
 import { emailEnabled, sendMail } from './mailer.js';
 import { oauthStatus } from './oauth.js';
+import { sanitize as sanitizeListing } from './listings.js';
 
 // ───────────────────────── ตั้งค่า (.env) ─────────────────────────
 // ADMIN_EMAIL : อีเมลที่สมัครแล้วจะได้เป็นแอดมินระบบ — ไม่มีการยืนยันอีเมลแล้ว จึงควรสมัครบัญชีนี้เป็นคนแรกทันทีหลังติดตั้ง
@@ -23,7 +24,8 @@ const newId = () => crypto.randomBytes(10).toString('hex');
 export const publicConfig = () => ({ emailEnabled: emailEnabled(), ...oauthStatus() });
 
 const userDto = (u) => ({ id: u.id, email: u.email, username: u.username, displayName: u.display_name, role: u.role, status: u.status,
-  contact: { name: u.contact_name || '', phone: u.phone || '', line: u.contact_line || '', showPhone: u.show_phone !== 0, showLine: u.show_line !== 0 }, contactDone: !!u.contact_done });
+  contact: { name: u.contact_name || '', phone: u.phone || '', line: u.contact_line || '', showPhone: u.show_phone !== 0, showLine: u.show_line !== 0 }, contactDone: !!u.contact_done,
+  linked: { line: !!u.line_id, facebook: !!u.facebook_id } });
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((err) => {
   console.error(err);
@@ -289,8 +291,22 @@ me.delete('/groups/:gid/helpers/:uid', wrap(async (req, res) => {
 
 // สร้างก๊วน (ต้องเป็นสมาชิกที่ยืนยันแล้ว) — รูปแบบก๊วนเลือกในระบบตอนเริ่มแต่ละวัน
 me.post('/groups', wrap(async (req, res) => {
-  const { id } = req.body || {};
+  const body = req.body || {};
+  // รหัสก๊วนไม่บังคับ — ไม่ส่งมาจะสุ่มให้เอง (ผู้ใช้ตั้งเองได้ถ้าต้องการ)
+  let id = body.id;
+  const autoId = id === undefined || id === null || id === '';
+  if (autoId) id = 'g' + crypto.randomBytes(4).toString('hex');
   if (typeof id !== 'string' || !GROUP_ID_RE.test(id)) return res.status(400).json({ error: 'invalid_id' });
+  // ก๊วนใหม่ต้องมี ชื่อก๊วน + วัน/เวลาที่ตี + สนาม/สถานที่ (ส่งมาแบบเก่าที่มีแต่ id ก็ยังรับ)
+  const full = body.name !== undefined;
+  let groupName = id, listing = null;
+  if (full) {
+    groupName = String(body.name || '').trim();
+    if (!groupName || groupName.length > 100) return res.status(400).json({ error: 'invalid_name' });
+    listing = sanitizeListing({ schedule: body.schedule, venue: body.venue, mapUrl: body.mapUrl, contact: body.contact, listed: false });
+    if (!listing || listing.listed || JSON.parse(listing.schedule).length === 0) return res.status(400).json({ error: 'invalid_schedule' });
+    if (!listing.venue) return res.status(400).json({ error: 'invalid_venue' });
+  }
 
   const { plan } = await effectivePlan(req.user.id);
   if (plan.maxGroups != null && (await usageFor(req.user.id)).groups >= plan.maxGroups) {
@@ -300,16 +316,25 @@ me.post('/groups', wrap(async (req, res) => {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [exists] = await conn.query('SELECT id FROM `groups` WHERE id = ?', [id]);
+    let [exists] = await conn.query('SELECT id FROM `groups` WHERE id = ?', [id]);
+    if (exists.length > 0 && autoId) {
+      id = 'g' + crypto.randomBytes(5).toString('hex');
+      [exists] = await conn.query('SELECT id FROM `groups` WHERE id = ?', [id]);
+    }
     if (exists.length > 0) { await conn.rollback(); return res.status(409).json({ error: 'id_taken' }); }
     await conn.query(
       'INSERT INTO `groups` (id, name, pin_hash, pin_length, created_at, owner_id) VALUES (?, ?, ?, ?, ?, ?)',
       // ชื่อก๊วนตั้งในระบบตอนเข้าครั้งแรก — ระหว่างนั้นใช้รหัสก๊วนเป็นชื่อชั่วคราว
       // ไม่ใช้ PIN แล้ว — คอลัมน์ pin_hash ยังเป็น NOT NULL จึงใส่ค่าสุ่มที่ไม่มีใครรู้
-      [id, id, hashPin(crypto.randomBytes(16).toString('hex')), 4, Date.now(), req.user.id]
+      [id, groupName, hashPin(crypto.randomBytes(16).toString('hex')), 4, Date.now(), req.user.id]
     );
     await conn.query('INSERT INTO settings (group_id) VALUES (?)', [id]);
     await conn.query('INSERT INTO state_meta (group_id, version) VALUES (?, 0)', [id]);
+    if (listing) {
+      await conn.query(
+        'INSERT INTO group_listings (group_id, listed, description, venue, area, map_url, schedule, levels, price, contact, updated_at) VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [id, listing.description, listing.venue, listing.area, listing.mapUrl, listing.schedule, listing.levels, listing.price, listing.contact, Date.now()]);
+    }
     await conn.commit();
     res.json({ id });
   } catch (err) {

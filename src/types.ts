@@ -217,3 +217,22 @@ export interface PlayerProfile {
 //  ranks: จำกัดเฉพาะระดับมือที่เลือก (ว่าง = ทุกระดับ)
 export interface AutoMatchOpts { mode: 'games' | 'rank' | 'both'; rankMode: 'near' | 'same'; ranks: Rank[] }
 export const DEFAULT_AUTO_OPTS: AutoMatchOpts = { mode: 'both', rankMode: 'near', ranks: [] };
+
+// ── Wallet: เครดิตล่วงหน้า / ยอดค้างจ่าย (PayLater) ต่อผู้เล่น — คีย์ด้วยชื่อ (ตัวพิมพ์เล็ก) เพื่อให้ข้ามวันได้ ──
+export interface WalletEntry {
+  id: string;
+  ts: number;
+  /** topup เติมเครดิต · spend หักเครดิตจ่ายบิล · debt ค้างจ่าย (PayLater) · settle ชำระหนี้ · adjust ปรับยอด */
+  type: 'topup' | 'spend' | 'debt' | 'settle' | 'adjust';
+  /** บวก = เครดิตเพิ่ม/หนี้ลด · ลบ = เครดิตลด/หนี้เพิ่ม */
+  amount: number;
+  note?: string;
+}
+export interface WalletAccount {
+  name: string;
+  /** บวก = มีเครดิต · ลบ = ค้างจ่าย */
+  balance: number;
+  entries: WalletEntry[];
+}
+export type WalletState = Record<string, WalletAccount>;
+export const walletKey = (name: string) => name.trim().toLowerCase();

@@ -14,14 +14,13 @@ export interface SetupData { slots: ListingSlot[]; venue: string; listed: boolea
 export function GroupNameSetup({ onSave }: { onSave: (name: string, setup: SetupData | null) => Promise<boolean> }) {
   const [name, setName] = useState('');
   const [rows, setRows] = useState<{ day: string; start: string; end: string }[]>([{ day: '', start: '18:00', end: '21:00' }]);
-  const [wantVenue, setWantVenue] = useState(false);
-  const [venue, setVenue] = useState('');
+    const [venue, setVenue] = useState('');
   const [publish, setPublish] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const slots: ListingSlot[] = rows.filter(r => r.day !== '' && r.start).map(r => ({ day: Number(r.day), start: r.start, end: r.end }));
-  const venueOk = wantVenue && venue.trim().length > 0;
+  const venueOk = venue.trim().length > 0;
   // ประกาศบนหน้าหาก๊วนต้องมีทั้งวันเวลาและชื่อสนาม
   const canPublish = slots.length > 0 && venueOk;
   const setRow = (i: number, patch: Partial<{ day: string; start: string; end: string }>) => setRows(prev => prev.map((r, k) => (k === i ? { ...r, ...patch } : r)));
@@ -29,10 +28,10 @@ export function GroupNameSetup({ onSave }: { onSave: (name: string, setup: Setup
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    if (wantVenue && !venue.trim()) { setError('กรุณากรอกชื่อสนาม หรือเลือก "ยังไม่ระบุ"'); return; }
+    if (slots.length === 0) { setError('กรุณาเลือกวันที่ตีอย่างน้อย 1 วัน'); return; }
+    if (!venueOk) { setError('กรุณากรอกชื่อสนาม/สถานที่ตี'); return; }
     setBusy(true); setError('');
-    const hasAny = slots.length > 0 || venueOk;
-    const setup: SetupData | null = hasAny ? { slots, venue: venueOk ? venue.trim() : '', listed: publish && canPublish } : null;
+    const setup: SetupData = { slots, venue: venue.trim(), listed: publish && canPublish };
     if (!(await onSave(name.trim(), setup))) setError('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง');
     setBusy(false);
   };
@@ -48,12 +47,12 @@ export function GroupNameSetup({ onSave }: { onSave: (name: string, setup: Setup
         <div className="relative px-6 sm:px-10 pb-8 space-y-6">
           <div className="text-center space-y-1">
             <h2 className="font-headline font-black text-3xl text-primary">ตั้งค่าก๊วนของคุณ</h2>
-            <p className="text-sm text-on-surface/50">กรอกเท่าที่พร้อม ข้ามได้ และเปลี่ยนภายหลังได้ที่ตั้งค่า</p>
+            <p className="text-sm text-on-surface/50">กรอกชื่อก๊วน วันที่ตี และสนาม (จำเป็น) เปลี่ยนภายหลังได้ที่ตั้งค่า</p>
           </div>
 
           {/* 1 ชื่อก๊วน */}
           <div className="space-y-2">
-            <label className="text-sm font-black text-primary">1. ชื่อก๊วน</label>
+            <label className="text-sm font-black text-primary">1. ชื่อก๊วน <span className="text-red-500">*</span></label>
             <div className="relative">
               <input autoFocus value={name} onChange={e => setName(e.target.value)} maxLength={100} placeholder="เช่น ก๊วนวันอังคาร"
                 className="w-full pl-6 pr-14 py-4 bg-teal-50 rounded-2xl font-headline font-black text-xl text-primary placeholder:text-primary/30 border-2 border-teal-400 focus:outline-none focus:ring-4 focus:ring-teal-400/20" />
@@ -63,12 +62,12 @@ export function GroupNameSetup({ onSave }: { onSave: (name: string, setup: Setup
 
           {/* 2 วัน-เวลา (หลายวันได้) */}
           <div className="space-y-2">
-            <label className="text-sm font-black text-primary">2. วัน-เวลาจัดก๊วน <span className="font-bold text-on-surface/40">(เพิ่มได้หลายวัน · ไม่บังคับ)</span></label>
+            <label className="text-sm font-black text-primary">2. วัน-เวลาที่ตี <span className="font-bold text-red-500">*</span> <span className="font-bold text-on-surface/40">(เพิ่มได้หลายวัน)</span></label>
             <div className="space-y-2">
               {rows.map((r, i) => (
                 <div key={i} className="flex flex-wrap items-center gap-2 rounded-2xl bg-teal-50/40 sm:bg-transparent p-2 sm:p-0">
                   <select value={r.day} onChange={e => setRow(i, { day: e.target.value })} className={cn(field, 'flex-1 sm:flex-none sm:w-40 min-w-0')}>
-                    <option value="">ไม่ระบุ</option>
+                    <option value="">เลือกวัน</option>
                     {DAY_NAMES.map((d, n) => <option key={d} value={n}>วัน{d}</option>)}
                   </select>
                   {rows.length > 1 && (
@@ -92,37 +91,27 @@ export function GroupNameSetup({ onSave }: { onSave: (name: string, setup: Setup
             <p className="text-xs text-on-surface/40">เว้นเวลาจบว่าง = "เป็นต้นไป"</p>
           </div>
 
-          {/* 3 สถานที่ไหม */}
+          {/* 3 ชื่อสนาม */}
           <div className="space-y-2">
-            <label className="text-sm font-black text-primary">3. ต้องการระบุสถานที่เล่นไหม?</label>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setWantVenue(true)} className={choice(wantVenue)}>ระบุสถานที่</button>
-              <button type="button" onClick={() => { setWantVenue(false); setPublish(false); }} className={choice(!wantVenue)}>ยังไม่ระบุ</button>
-            </div>
-            {/* 4 ชื่อสนาม */}
-            {wantVenue && (
-              <div className="space-y-1 pt-1">
-                <label className="text-sm font-black text-primary">4. ชื่อสนาม</label>
-                <input value={venue} onChange={e => setVenue(e.target.value)} maxLength={150} placeholder="เช่น สนาม ABC แบดมินตัน"
-                  className="w-full px-4 py-3 bg-teal-50 rounded-xl font-bold text-primary placeholder:text-primary/30 border-2 border-teal-200 focus:outline-none focus:border-teal-400" />
-              </div>
-            )}
+            <label className="text-sm font-black text-primary">3. สนาม / สถานที่ตี <span className="text-red-500">*</span></label>
+            <input value={venue} onChange={e => setVenue(e.target.value)} maxLength={150} placeholder="เช่น สนาม ABC แบดมินตัน"
+              className="w-full px-4 py-3 bg-teal-50 rounded-xl font-bold text-primary placeholder:text-primary/30 border-2 border-teal-200 focus:outline-none focus:border-teal-400" />
           </div>
 
           {/* 5 แสดงบนหน้าเว็บไหม */}
           <div className="space-y-2">
-            <label className="text-sm font-black text-primary">{wantVenue ? '5' : '4'}. แสดงข้อมูลนี้บนหน้าเว็บ "หาก๊วน" ให้คนอื่นเห็นไหม?</label>
+            <label className="text-sm font-black text-primary">4. แสดงข้อมูลนี้บนหน้าเว็บ "หาก๊วน" ให้คนอื่นเห็นไหม?</label>
             <div className="flex gap-2">
               <button type="button" disabled={!canPublish} onClick={() => setPublish(true)} className={choice(publish && canPublish, !canPublish)}>แสดง</button>
               <button type="button" onClick={() => setPublish(false)} className={choice(!publish || !canPublish)}>ไม่แสดง</button>
             </div>
             <p className="text-xs text-on-surface/40">
-              {canPublish ? 'คนทั่วไปจะเห็นชื่อก๊วน วัน-เวลา และสถานที่ในหน้าหาก๊วน (ไม่เห็นข้อมูลสมาชิกหรือยอดเงิน)' : 'ต้องกรอกทั้งวัน-เวลาและชื่อสนามก่อน จึงจะเลือกแสดงได้'}
+              {canPublish ? 'คนทั่วไปจะเห็นชื่อก๊วน วัน-เวลา และสถานที่ในหน้าหาก๊วน (ไม่เห็นข้อมูลสมาชิกหรือยอดเงิน)' : 'ต้องเลือกวันและกรอกชื่อสนามก่อน จึงจะเลือกแสดงได้'}
             </p>
           </div>
 
           {error && <p className="text-sm font-bold text-red-500 text-center">{error}</p>}
-          <button disabled={busy || !name.trim()} className="w-full py-4 rounded-2xl text-white font-headline font-black text-lg disabled:opacity-40 flex items-center justify-center gap-3 hover:brightness-110 transition-all"
+          <button disabled={busy || !name.trim() || slots.length === 0 || !venueOk} className="w-full py-4 rounded-2xl text-white font-headline font-black text-lg disabled:opacity-40 flex items-center justify-center gap-3 hover:brightness-110 transition-all"
             style={{ background: 'linear-gradient(90deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 80%, #3b5bdb))' }}>
             {busy ? 'กำลังบันทึก...' : <>บันทึกและเริ่มใช้งาน <ArrowRight size={20} /></>}
           </button>

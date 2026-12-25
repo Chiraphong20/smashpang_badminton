@@ -9,7 +9,9 @@ const Contact = () => hasContact() ? (
     {CONTACT.line && <li>LINE: {CONTACT.line}</li>}
     {CONTACT.email && <li>อีเมล: {CONTACT.email}</li>}
     {CONTACT.phone && <li>โทร: {CONTACT.phone}</li>}
-    {CONTACT.facebook && <li>Facebook: {CONTACT.facebook}</li>}
+    {CONTACT.facebook && <li>Facebook: <a href={CONTACT.facebook}>{CONTACT.facebook}</a></li>}
+    {CONTACT.instagram && <li>Instagram: <a href={CONTACT.instagram}>{CONTACT.instagram}</a></li>}
+    {CONTACT.tiktok && <li>TikTok: <a href={CONTACT.tiktok}>{CONTACT.tiktok}</a></li>}
   </ul>
 ) : <p>ผ่านช่องทางในส่วน "ติดต่อสอบถาม" ของหน้าแรก smashpang.duckdns.org</p>;
 

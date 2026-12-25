@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import express from 'express';
 import { pool } from './db.js';
-import { issueUserToken } from './auth.js';
+import { issueUserToken, userIdFromRequest } from './auth.js';
 
 // ───────────────────────── เข้าสู่ระบบด้วย LINE / Facebook (OAuth 2.0) ─────────────────────────
 // ตั้งค่าใน .env (ไม่ตั้ง = ปุ่มนั้นไม่แสดงในหน้าล็อกอิน):
@@ -94,7 +94,26 @@ async function findOrCreate(p, ext) {
   return created[0];
 }
 
+// state → ผู้ใช้ที่ล็อกอินอยู่และกด "เชื่อมต่อบัญชี" (หมดอายุ 10 นาที)
+const linkStates = new Map();
+const LINK_TTL = 10 * 60 * 1000;
+const sweepLinks = () => { const now = Date.now(); for (const [k, v] of linkStates) if (v.exp < now) linkStates.delete(k); };
+
 export const oauth = express.Router();
+
+// เชื่อมบัญชี LINE/Facebook เข้ากับบัญชีที่สมัครด้วย Username (ต้องล็อกอินอยู่) → คืน URL ให้หน้าเว็บเด้งไป
+oauth.post('/:provider(line|facebook)/link', async (req, res) => {
+  const p = req.params.provider;
+  const uid = userIdFromRequest(req);
+  if (!uid) return res.status(401).json({ error: 'unauthorized' });
+  if (!enabled(p)) return res.status(400).json({ error: 'oauth_disabled' });
+  const state = crypto.randomBytes(16).toString('hex');
+  sweepLinks();
+  linkStates.set(state, { uid, exp: Date.now() + LINK_TTL });
+  const secure = origin(req).startsWith('https') ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `${cookieName(p)}=${state}; HttpOnly; SameSite=Lax; Path=/api/auth; Max-Age=600${secure}`);
+  res.json({ url: PROVIDERS[p].authUrl(PROVIDERS[p].id(), redirectUri(req, p), state) });
+});
 
 oauth.get('/:provider(line|facebook)', (req, res) => {
   const p = req.params.provider;
@@ -117,6 +136,16 @@ oauth.get('/:provider(line|facebook)/callback', async (req, res) => {
     const same = state.length > 0 && state.length === saved.length && crypto.timingSafeEqual(Buffer.from(state), Buffer.from(saved));
     if (!same || !req.query.code) return res.redirect(back(req, 'autherr=oauth_state'));
     const ext = await PROVIDERS[p].profile(String(req.query.code), redirectUri(req, p));
+    const link = linkStates.get(state);
+    if (link) {
+      linkStates.delete(state);
+      if (link.exp < Date.now()) return res.redirect(back(req, 'autherr=oauth_state'));
+      const col = PROVIDERS[p].col;
+      const [taken] = await pool.query(`SELECT id FROM users WHERE ${col} = ? AND id <> ?`, [ext.externalId, link.uid]);
+      if (taken.length > 0) return res.redirect(back(req, 'autherr=already_linked'));
+      await pool.query(`UPDATE users SET ${col} = ? WHERE id = ?`, [ext.externalId, link.uid]);
+      return res.redirect(back(req, `linked=${p}`));
+    }
     const user = await findOrCreate(p, ext);
     if (user.status === 'suspended') return res.redirect(back(req, 'autherr=suspended'));
     // token อยู่ใน fragment (#) เพื่อไม่ให้ถูกส่งเข้า log ของเซิร์ฟเวอร์/proxy

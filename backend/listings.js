@@ -57,7 +57,7 @@ function sanitizePoster(v) {
 }
 
 // อ่าน/ตรวจค่าที่เจ้าของก๊วนส่งมา — คืน null ถ้าไม่ผ่าน
-function sanitize(body) {
+export function sanitize(body) {
   const b = body || {};
   const schedule = [];
   for (const s of Array.isArray(b.schedule) ? b.schedule.slice(0, 7) : []) {

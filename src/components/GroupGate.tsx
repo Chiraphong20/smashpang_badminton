@@ -4,7 +4,7 @@ import { InstallApp } from './InstallApp';
 import { AuthShell, authField, authPrimary, authGhost } from './AuthShell';
 import {
   Me, MyGroup, groupUrl, getUserToken, setUserToken, clearUserToken,
-  userApi, enterGroupAsOwner,
+  userApi, enterGroupAsOwner, fetchConfig,
 } from '../lib/api';
 
 interface Props {
@@ -27,6 +27,10 @@ const ERRORS: Record<string, string> = {
   too_many_attempts: 'ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่',
   invalid_or_expired: 'ลิงก์ยืนยันไม่ถูกต้องหรือหมดอายุ — สมัครใหม่หรือกดส่งลิงก์ใหม่',
   network: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้',
+  already_linked: 'บัญชี LINE/Facebook นี้ถูกใช้กับบัญชี SmashPang อื่นอยู่แล้ว',
+  oauth_denied: 'ยกเลิกการเชื่อมต่อ',
+  oauth_state: 'การเชื่อมต่อหมดอายุ ลองใหม่อีกครั้ง',
+  oauth_failed: 'เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง',
 };
 const err = (code?: string) => ERRORS[code || ''] || 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง';
 
@@ -49,7 +53,12 @@ export function GroupGate({ notFoundId }: Props) {
   };
 
   useEffect(() => {
-    const verify = new URLSearchParams(window.location.search).get('verify');
+    const q = new URLSearchParams(window.location.search);
+    const linked = q.get('linked'), autherr = q.get('autherr');
+    if (linked && getUserToken()) setNotice(`เชื่อมต่อบัญชี ${linked === 'line' ? 'LINE' : 'Facebook'} สำเร็จ ✅ ต่อไปเข้าสู่ระบบด้วยปุ่มนี้ได้เลย`);
+    else if (autherr && getUserToken()) setNotice(err(autherr));
+    if ((linked || autherr) && getUserToken()) history.replaceState(null, '', `${window.location.pathname}?account`);
+    const verify = q.get('verify');
     (async () => {
       if (verify) {
         // ลิงก์ยืนยันอีเมลเก่า (ก่อนยกเลิกขั้นตอนยืนยัน) ยังใช้ได้
@@ -73,7 +82,6 @@ export function GroupGate({ notFoundId }: Props) {
       topLeft={<a href={window.location.pathname} className="text-sm font-bold text-gray-500 hover:text-gray-900">← หน้าแรก</a>}
       topRight={<a href="?find" className="font-black text-primary hover:underline">หาก๊วนตีแบด</a>}
     >
-      {!me.contactDone && <ContactModal me={me} onClose={loadAccount} />}
       <OwnerArea me={me} myGroups={myGroups} notice={notice}
         onReload={loadAccount} onLogout={() => { clearUserToken(); setMe(null); setMyGroups([]); }} />
     </AuthShell>
@@ -120,10 +128,12 @@ function OwnerArea({ me, myGroups, notice, onReload, onLogout }: {
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setError('');
-    const gid = id.trim().toLowerCase();
-    const r = await userApi<{ error?: string; message?: string }>('/me/groups', 'POST', { id: gid });
+    const custom = id.trim().toLowerCase();
+    // รหัสก๊วนไม่บังคับ — ปล่อยว่างให้ระบบสุ่มให้
+    const r = await userApi<{ error?: string; message?: string; id?: string }>('/me/groups', 'POST', custom ? { id: custom } : {});
     setBusy(false);
-    if (!r.ok) { setError((r.data.error === 'plan_limit' && r.data.message) || err(r.data.error)); return; }
+    if (!r.ok || !r.data.id) { setError((r.data.error === 'plan_limit' && r.data.message) || err(r.data.error)); return; }
+    const gid = r.data.id;
     if (newName.trim()) await userApi(`/me/groups/${gid}`, 'PATCH', { name: newName.trim() });
     await enter(gid);
   };
@@ -138,6 +148,8 @@ function OwnerArea({ me, myGroups, notice, onReload, onLogout }: {
         </div>
         <button onClick={onLogout} className="text-xs font-bold text-gray-400 hover:text-gray-700 shrink-0 ml-3">ออกจากระบบ</button>
       </div>
+
+      <LinkAccounts me={me} />
 
       <InstallApp />
 
@@ -202,17 +214,18 @@ function OwnerArea({ me, myGroups, notice, onReload, onLogout }: {
       ) : (
         <form onSubmit={create} className="space-y-5">
           <div className="space-y-1">
-            <input className={authField} placeholder="ชื่อก๊วน (ไม่บังคับ) เช่น ก๊วนวันอังคาร" value={newName} onChange={e => setNewName(e.target.value)} maxLength={100} aria-label="ชื่อก๊วน" />
+            <input autoFocus className={authField} placeholder="ชื่อก๊วน (ไม่บังคับ) เช่น ก๊วนวันอังคาร" value={newName} onChange={e => setNewName(e.target.value)} maxLength={100} aria-label="ชื่อก๊วน" />
           </div>
-          <div className="space-y-1">
-            <input autoFocus className={authField} placeholder="รหัสก๊วน (a-z, 0-9, -) เช่น tue-club" value={id} onChange={e => setId(e.target.value)} autoCapitalize="none" autoCorrect="off" maxLength={30} />
-            <p className="text-xs text-gray-400 ml-1">ใช้เป็นลิงก์ก๊วน เช่น ?g=รหัสก๊วน (เข้าก๊วนด้วยบัญชีของคุณ)</p>
-          </div>
-          <p className="text-xs text-gray-400">ตั้งชื่อก๊วนและเลือกรูปแบบก๊วน (4 โหมด) ข้างในระบบ ตอนเข้าครั้งแรก</p>
+          <p className="text-xs text-gray-400">ระบบสร้างรหัสก๊วนให้อัตโนมัติ · ชื่อก๊วน วัน-เวลา และสนาม ตั้งข้างในระบบตอนเข้าครั้งแรก</p>
+          <details className="text-xs text-gray-400">
+            <summary className="cursor-pointer font-bold">ตั้งรหัสก๊วนเอง (ไม่บังคับ)</summary>
+            <input className={`${authField} mt-2`} placeholder="a-z, 0-9, - เช่น tue-club" value={id} onChange={e => setId(e.target.value)} autoCapitalize="none" autoCorrect="off" maxLength={30} />
+            <p className="ml-1 mt-1">ใช้เป็นลิงก์ก๊วน เช่น ?g=รหัสก๊วน</p>
+          </details>
           {error && <p className="text-sm font-bold text-red-500">{error}</p>}
           <div className="flex gap-3">
             <button type="button" className={authGhost} onClick={() => { setCreating(false); onReload(); }}>ยกเลิก</button>
-            <button disabled={busy || !id.trim()} className={authPrimary}>{busy ? 'กำลังสร้าง...' : 'สร้างก๊วน'}</button>
+            <button disabled={busy} className={authPrimary}>{busy ? 'กำลังสร้าง...' : 'สร้างก๊วน'}</button>
           </div>
         </form>
       )}
@@ -220,51 +233,36 @@ function OwnerArea({ me, myGroups, notice, onReload, onLogout }: {
   );
 }
 
-// ───────────────────────── ป๊อปอัปข้อมูลติดต่อ (หลังสมัคร/เข้าครั้งแรก) ─────────────────────────
-function ContactModal({ me, onClose }: { me: Me; onClose: () => void }) {
-  const c = me.contact;
-  const [name, setName] = useState(c?.name || '');
-  const [phone, setPhone] = useState(c?.phone || '');
-  const [line, setLine] = useState(c?.line || '');
-  const [showPhone, setShowPhone] = useState(c?.showPhone ?? true);
-  const [showLine, setShowLine] = useState(c?.showLine ?? true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
 
-  const save = async (skip = false) => {
-    setBusy(true); setError('');
-    const r = await userApi<{ error?: string }>('/me/contact', 'PUT', skip ? { skip: true } : { name, phone, line, showPhone, showLine });
-    setBusy(false);
-    if (!r.ok) { setError(r.data.error === 'invalid_phone' ? 'เบอร์โทรไม่ถูกต้อง (ตัวเลข 9–15 หลัก)' : 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'); return; }
-    onClose();
+// เชื่อมบัญชีที่สมัครด้วย Username เข้ากับ LINE / Facebook — ต่อไปกดปุ่มเข้าสู่ระบบด้วยช่องทางนั้นได้เลย
+function LinkAccounts({ me }: { me: Me }) {
+  const [cfg, setCfg] = useState<{ lineLogin?: boolean; facebookLogin?: boolean }>({});
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => { fetchConfig().then(setCfg).catch(() => {}); }, []);
+
+  const items = [
+    { key: 'line' as const, label: 'LINE', on: !!cfg.lineLogin, linked: !!me.linked?.line, cls: 'bg-[#06C755] text-white' },
+    { key: 'facebook' as const, label: 'Facebook', on: !!cfg.facebookLogin, linked: !!me.linked?.facebook, cls: 'bg-[#1877F2] text-white' },
+  ].filter(i => i.on);
+  if (items.length === 0) return null;
+
+  const link = async (key: 'line' | 'facebook') => {
+    setBusy(key); setError('');
+    const r = await userApi<{ url?: string; error?: string }>(`/auth/${key}/link`, 'POST', {});
+    if (r.ok && r.data.url) { window.location.href = r.data.url; return; }
+    setBusy(''); setError('เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง');
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <form onSubmit={e => { e.preventDefault(); save(); }} className="bg-white rounded-2xl w-full max-w-md p-6 space-y-3 max-h-[92vh] overflow-y-auto">
-        <h3 className="font-headline font-black text-2xl text-gray-900 text-center">👤 ข้อมูลติดต่อของคุณ</h3>
-        <p className="text-xs text-gray-500 text-center">ใช้เติมช่องทางติดต่อในประกาศหาสมาชิกให้อัตโนมัติ · ข้ามไปก่อนได้</p>
-        <label className="block text-sm font-bold text-gray-700">ชื่อผู้จัด / Admin
-          <input className={`${authField} mt-1`} value={name} onChange={e => setName(e.target.value)} maxLength={60} placeholder="เช่น คุณแมก" />
-        </label>
-        <label className="block text-sm font-bold text-gray-700">เบอร์โทรศัพท์
-          <input className={`${authField} mt-1`} value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" maxLength={20} placeholder="08x-xxx-xxxx" />
-        </label>
-        <label className="flex items-center gap-2 text-sm text-gray-700 font-semibold">
-          <input type="checkbox" checked={showPhone} onChange={e => setShowPhone(e.target.checked)} className="w-4 h-4" /> แสดงเบอร์โทรในหน้าค้นหาก๊วน
-        </label>
-        <label className="block text-sm font-bold text-gray-700">Line ID
-          <input className={`${authField} mt-1`} value={line} onChange={e => setLine(e.target.value)} maxLength={60} autoCapitalize="none" placeholder="Line ID" />
-        </label>
-        <label className="flex items-center gap-2 text-sm text-gray-700 font-semibold">
-          <input type="checkbox" checked={showLine} onChange={e => setShowLine(e.target.checked)} className="w-4 h-4" /> แสดง LINE ในหน้าค้นหาก๊วน
-        </label>
-        {error && <p className="text-sm font-bold text-red-500">{error}</p>}
-        <div className="flex gap-3 pt-2">
-          <button type="button" disabled={busy} onClick={() => save(true)} className={authGhost}>ข้ามไปก่อน</button>
-          <button disabled={busy} className={authPrimary}>{busy ? 'กำลังบันทึก...' : 'บันทึก'}</button>
-        </div>
-      </form>
+    <div className="space-y-2">
+      <p className="text-xs font-bold text-gray-400">เชื่อมต่อบัญชี (เข้าสู่ระบบง่ายขึ้น)</p>
+      <div className="flex gap-2">
+        {items.map(i => i.linked
+          ? <span key={i.key} className="flex-1 text-center py-2.5 rounded-xl bg-gray-100 text-gray-500 text-sm font-bold">✓ เชื่อม {i.label} แล้ว</span>
+          : <button key={i.key} disabled={!!busy} onClick={() => link(i.key)} className={`flex-1 py-2.5 rounded-xl text-sm font-black disabled:opacity-50 ${i.cls}`}>{busy === i.key ? 'กำลังไป...' : `เชื่อมต่อ ${i.label}`}</button>)}
+      </div>
+      {error && <p className="text-xs font-bold text-red-500">{error}</p>}
     </div>
   );
 }

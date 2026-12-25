@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Laptop, Mail, MessageCircle, Phone, Play, Smartphone, Tablet, Facebook } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Laptop, Mail, MessageCircle, Phone, Play, Smartphone, Tablet, Facebook, Instagram, Music2 } from 'lucide-react';
 import { CONTACT, hasContact } from '../lib/contact';
 import { cn } from '../lib/utils';
 
@@ -190,11 +190,13 @@ export function UserGuide() {
               <h2 className="font-headline font-black text-3xl md:text-4xl">ติดต่อสอบถาม</h2>
               <p className="text-gray-500">มีคำถามเรื่องการใช้งาน หรืออยากแจ้งปัญหา ติดต่อทีมงานได้เลย{CONTACT.hours ? ` · ${CONTACT.hours}` : ''}</p>
             </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-left">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-left">
               {CONTACT.line && <ContactCard Icon={MessageCircle} color="#06C755" label="LINE" value={CONTACT.line} href={/^https?:/.test(CONTACT.line) ? CONTACT.line : `https://line.me/R/ti/p/${encodeURIComponent(CONTACT.line.startsWith('@') ? CONTACT.line : '@' + CONTACT.line.replace(/^@/, ''))}`} />}
               {CONTACT.phone && <ContactCard Icon={Phone} color="#2563eb" label="โทร" value={CONTACT.phone} href={`tel:${CONTACT.phone.replace(/[^\d+]/g, '')}`} />}
               {CONTACT.email && <ContactCard Icon={Mail} color="#e11d48" label="อีเมล" value={CONTACT.email} href={`mailto:${CONTACT.email}`} />}
-              {CONTACT.facebook && <ContactCard Icon={Facebook} color="#1877f2" label="Facebook" value="เพจ SmashPang" href={CONTACT.facebook} />}
+              {CONTACT.facebook && <ContactCard Icon={Facebook} color="#1877f2" label="Facebook" value="เพจ จัดก๊วนตีแบด By Smash Pang" href={CONTACT.facebook} />}
+              {CONTACT.instagram && <ContactCard Icon={Instagram} color="#e1306c" label="Instagram" value="@smashpang" href={CONTACT.instagram} />}
+              {CONTACT.tiktok && <ContactCard Icon={Music2} color="#111827" label="TikTok" value="@.by.smash.pang" href={CONTACT.tiktok} />}
             </div>
           </div>
         </section>

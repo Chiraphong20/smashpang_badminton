@@ -73,7 +73,7 @@ export async function fetchGroupInfo(gid: string): Promise<{ id: string; name: s
 
 // ───────────────────────── บัญชีผู้ใช้ (เจ้าของก๊วน / แอดมินระบบ) ─────────────────────────
 export interface Me { id: string; email: string | null; username: string | null; displayName: string; role: 'owner' | 'admin'; status: string;
-  contact?: { name: string; phone: string; line: string; showPhone: boolean; showLine: boolean }; contactDone?: boolean }
+  contact?: { name: string; phone: string; line: string; showPhone: boolean; showLine: boolean }; contactDone?: boolean; linked?: { line: boolean; facebook: boolean } }
 export interface MyGroup { id: string; name: string; status: string; createdAt: number; role?: 'owner' | 'helper'; ownerName?: string | null }
 
 const USER_TOKEN_KEY = 'sp_user_token';
@@ -168,7 +168,7 @@ export interface PlanLimits {
   maxSessionsMonth: number | null;  // จำนวนครั้งที่จัดก๊วนต่อเดือน
   maxGroups: number | null;
   modes: SessionMode[];
-  features: { listing: boolean; queueScreen: boolean; signup: boolean; promptPay: boolean; history: boolean; products: boolean };
+  features: { listing: boolean; queueScreen: boolean; signup: boolean; promptPay: boolean; history: boolean; products: boolean; wallet: boolean; hallOfFame: boolean; themes: boolean };
 }
 export interface PlanInfo {
   plan: PlanLimits;
