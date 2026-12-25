@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ModeIcon } from './Ico';
 import { InstallHeroButton } from './InstallApp';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowRight, Users, Wallet, Trophy, MonitorSmartphone, ListChecks, ClipboardPaste } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Users, Wallet, Trophy, MonitorSmartphone, ListChecks, ClipboardPaste } from 'lucide-react';
 import { Listing, fetchListings } from '../lib/api';
 import { MODE_LABELS, MODE_THEME, SessionMode } from '../types';
 import { GroupCard } from './FindGroups';
@@ -69,7 +69,10 @@ export function Landing() {
 
       <header className="max-w-6xl mx-auto px-6 pt-12 pb-16 grid md:grid-cols-2 gap-10 items-center">
         <div className="space-y-6">
-          <span className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-black">ระบบจัดก๊วนแบดมินตัน</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-emerald-700 text-white text-lg font-black shadow-md"><BadgeCheck size={20} /> ใช้ฟรี</span>
+            <span className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-black">ระบบจัดก๊วนแบดมินตัน</span>
+          </div>
           <h1 className="font-headline font-black text-4xl md:text-6xl leading-tight">
             ชวนเพื่อนมา<br /><span className="text-primary">สนุกทั้งก๊วน!</span>
           </h1>
@@ -77,7 +80,7 @@ export function Landing() {
             จัดคอร์ท คิดเงิน นับเกม ดูอันดับ ครบในที่เดียว รองรับทุกรูปแบบก๊วน ไม่ว่าจะคิดตามเกม บุฟเฟต์ หารเท่า หรือสุ่มเพื่อนตีเฮฮา
           </p>
           <div className="flex flex-wrap gap-3">
-            <a href="?join" className="inline-flex items-center gap-2 px-7 py-4 rounded-xl bg-primary text-white font-headline font-black hover:brightness-110">เข้าสู่ระบบ / สมัครใช้งาน <ArrowRight size={18} /></a>
+            <a href="?join" className="inline-flex items-center gap-2 px-7 py-4 rounded-xl bg-primary text-white font-headline font-black hover:brightness-110">สมัครใช้ฟรี / เข้าสู่ระบบ <ArrowRight size={18} /></a>
             <a href="?find" className="inline-flex items-center px-7 py-4 rounded-xl border-2 border-gray-200 font-headline font-black text-gray-700 hover:bg-gray-50">หาก๊วนตีแบด</a>
             <InstallHeroButton />
           </div>

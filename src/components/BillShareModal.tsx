@@ -5,6 +5,7 @@ import { format } from 'date-fns';
 import { Check, ImageDown, Share2, SlidersHorizontal, X, CalendarDays, CheckCircle2, Clock, Plus, Users } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Member, MODE_LABELS, SessionMode } from '../types';
+import { rankLabel } from '../lib/ranks';
 import { PromptPayQR } from './PromptPayQR';
 import { parsePromptPayId } from '../lib/promptpay';
 import { appHostLabel, copyText, downloadElementPng, formatBillText } from '../lib/share';
@@ -409,7 +410,7 @@ export function BillShareModal({
                         >
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span className="px-1.5 py-0.5 rounded-md bg-white border border-on-surface/10 text-[10px] font-black text-on-surface/65 shrink-0">
-                              {m.rank}
+                              {rankLabel(m.rank)}
                             </span>
                             <span className="truncate text-on-surface/85">{m.name}</span>
                           </div>

@@ -3,7 +3,8 @@ import { Ico } from './Ico';
 import { X, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
-import { Rank, RANKS, RANK_COLORS, RANK_LEVEL_LABELS } from '../types';
+import { Rank, RANK_COLORS } from '../types';
+import { activeRanks, rankLabel } from '../lib/ranks';
 import { useModalHotkeys } from '../hooks/useModalHotkeys';
 
 interface Props {
@@ -103,14 +104,14 @@ export function AddMemberModal({ open, onClose, onAdd, existingNames, rankMemory
                   </div>
                 </label>
                 <div className="grid grid-cols-5 gap-1.5">
-                  {RANKS.map(r => (
+                  {activeRanks().map(r => (
                     <label key={r} className="relative cursor-pointer">
                       <input type="radio" name="rank" value={r} checked={rank === r} onChange={() => setRank(r)} className="peer sr-only" />
                       <div className={cn(
                         'py-3 rounded-xl text-center font-black text-xs transition-all border-2 border-transparent peer-checked:border-primary peer-checked:ring-2 peer-checked:ring-primary/20',
                         RANK_COLORS[r]
                       )}>
-                        {r}
+                        {rankLabel(r)}
                       </div>
                     </label>
                   ))}

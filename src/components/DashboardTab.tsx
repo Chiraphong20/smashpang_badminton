@@ -5,7 +5,8 @@ import {
   Trash2, ShoppingCart, UserPlus, Clock, Trophy, FileText, ChevronLeft, Bolt, Banknote, X, Plus, RefreshCw, Monitor, Cloud, Upload, Download, CheckCircle2, History, Gift, BarChart3, ChevronRight, Share2, ImageDown, ArrowLeftRight, Lock, Pencil, QrCode, Swords } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
-import { Member, Court, PaymentRecord, GameRecord, Snack, Rank, RANKS, RANK_COLORS, RANK_LEVEL_LABELS, SessionRecord, RANK_WEIGHTS, SessionMode, ModeConfig, MODE_LABELS, MODE_THEME, PlayerProfile } from '../types';
+import { Member, Court, PaymentRecord, GameRecord, Snack, Rank, RANK_COLORS, RANK_LEVEL_LABELS, SessionRecord, SessionMode, ModeConfig, MODE_LABELS, MODE_THEME, PlayerProfile } from '../types';
+import { activeRanks, rankLabel, rankWeight, usableRank } from '../lib/ranks';
 import { format } from 'date-fns';
 import { th } from 'date-fns/locale';
 import { POSModal } from './POSModal';
@@ -159,7 +160,7 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
         <div className="flex items-center gap-3 sm:gap-5 mb-4 sm:mb-6">
           <div className="relative group/rank">
             <div className={cn('w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-[1.5rem] flex items-center justify-center font-black text-base sm:text-xl shrink-0 shadow-lg', RANK_COLORS[member.rank])}>
-              {member.rank}
+              {rankLabel(member.rank)}
             </div>
             {!isReadOnly && (
               <button type="button" onClick={() => setShowRankPick(true)} aria-label="เปลี่ยนระดับมือ" className="absolute inset-0 rounded-[1.5rem]">
@@ -291,7 +292,7 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
                       <div className="space-y-1.5">
                         {list.map(p => (
                           <div key={p.id} className={cn('flex items-center gap-2 rounded-xl px-2 py-1.5 bg-white border', p.id === member.id ? 'border-primary/40 ring-1 ring-primary/20' : 'border-on-surface/5')}>
-                            <span className={cn('hidden sm:inline-block shrink-0 min-w-[2rem] text-center px-1.5 py-0.5 rounded-md text-[10px] font-black leading-none', RANK_COLORS[p.rank])}>{p.rank}</span>
+                            <span className={cn('hidden sm:inline-block shrink-0 min-w-[2rem] text-center px-1.5 py-0.5 rounded-md text-[10px] font-black leading-none', RANK_COLORS[p.rank])}>{rankLabel(p.rank)}</span>
                             <span className={cn('truncate text-sm', p.id === member.id ? 'font-black text-primary' : 'font-bold text-on-surface/75')}>{p.name}{p.id === member.id ? ' (คุณ)' : ''}</span>
                           </div>
                         ))}
@@ -370,7 +371,7 @@ function CheckoutModal({ member, gameHistory, otherMembers, paymentHistory = [],
                       <button type="button" key={m.id} onClick={() => toggleOther(m.id)} aria-pressed={on}
                         className={cn('w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors', on ? 'bg-primary/10' : 'hover:bg-primary/5')}>
                         <span className={cn('w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0', on ? 'bg-primary border-primary text-white' : 'border-on-surface/20')}>{on && <Check size={13} strokeWidth={4} />}</span>
-                        <span className={cn('px-1.5 py-0.5 rounded-md text-[10px] font-black shrink-0', RANK_COLORS[m.rank])}>{m.rank}</span>
+                        <span className={cn('px-1.5 py-0.5 rounded-md text-[10px] font-black shrink-0', RANK_COLORS[m.rank])}>{rankLabel(m.rank)}</span>
                         <span className="flex-1 min-w-0 truncate text-sm font-bold">{m.name}</span>
                         <span className="text-sm font-black text-tertiary shrink-0">฿{m.balance.toFixed(0)}</span>
                       </button>
@@ -585,7 +586,7 @@ function TreatMemberPicker({ title, subtitle, members, excludeId, onSelect, onCl
               onMouseEnter={() => setHighlightedIndex(idx)}
               className={cn('w-full flex items-center gap-3 px-3 py-3 rounded-2xl transition-colors text-left',
                 idx === highlightedIndex ? 'bg-tertiary/10 ring-2 ring-inset ring-tertiary/30' : 'hover:bg-background')}>
-              <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0', RANK_COLORS[m.rank])}>{m.rank}</div>
+              <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0', RANK_COLORS[m.rank])}>{rankLabel(m.rank)}</div>
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-sm truncate">{m.name}</p>
                 <p className="text-xs text-on-surface/40">{m.gamesPlayed} เกม</p>
@@ -600,7 +601,7 @@ function TreatMemberPicker({ title, subtitle, members, excludeId, onSelect, onCl
 
 // ค้นหาแล้วไม่เจอ → เพิ่มเป็นสมาชิกใหม่ได้เลย
 export function AddFromSearch({ name, onAdd, onDone }: { name: string; onAdd: (name: string, rank: Rank) => boolean | void; onDone: () => void }) {
-  const [rank, setRank] = useState<Rank>(() => { try { return (localStorage.getItem('sp_new_rank') as Rank) || '?'; } catch { return '?'; } });
+  const [rank, setRank] = useState<Rank>(() => { try { return usableRank(localStorage.getItem('sp_new_rank') as Rank); } catch { return '?'; } });
   return (
     <div className="py-10 px-4 text-center space-y-3">
       <div className="w-14 h-14 bg-primary/10 rounded-full flex items-center justify-center mx-auto text-primary"><Search size={26} /></div>
@@ -609,7 +610,7 @@ export function AddFromSearch({ name, onAdd, onDone }: { name: string; onAdd: (n
         <select value={rank} onChange={e => { const r = e.target.value as Rank; setRank(r); try { localStorage.setItem('sp_new_rank', r); } catch { /* ignore */ } }}
           aria-label="ระดับมือผู้เล่นใหม่" className="flex-1 min-w-0 bg-white rounded-xl border border-on-surface/10 px-2 py-2 text-sm font-bold">
           <option value="?">ยังไม่ระบุระดับมือ</option>
-          {RANKS.map(r => <option key={r} value={r}>{r}</option>)}
+          {activeRanks().map(r => <option key={r} value={r}>{rankLabel(r)}</option>)}
         </select>
         <button type="button" aria-label="เพิ่มสมาชิกใหม่จากคำค้นหา" onClick={() => { if (onAdd(name, rank) !== false) onDone(); }}
           className="shrink-0 px-4 py-2 rounded-xl bg-primary text-white text-sm font-black active:scale-95">+ เพิ่ม “{name}”</button>
@@ -714,7 +715,7 @@ export function DashboardTab({
       list.sort((a, b) => {
         const res = sortConfig.direction === 'asc' ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name);
         if (res !== 0) return res;
-        return (RANK_WEIGHTS[b.rank] || 0) - (RANK_WEIGHTS[a.rank] || 0); // fallback to rank
+        return (rankWeight(b.rank)) - (rankWeight(a.rank)); // fallback to rank
       });
     } else if (sortConfig.key === 'games') {
       list.sort((a, b) => sortConfig.direction === 'asc' ? a.gamesPlayed - b.gamesPlayed : b.gamesPlayed - a.gamesPlayed);
@@ -727,7 +728,7 @@ export function DashboardTab({
       list.sort((a, b) => {
         if (a.status === 'playing' && b.status !== 'playing') return -1;
         if (a.status !== 'playing' && b.status === 'playing') return 1;
-        const rw = (RANK_WEIGHTS[b.rank] || 0) - (RANK_WEIGHTS[a.rank] || 0);
+        const rw = (rankWeight(b.rank)) - (rankWeight(a.rank));
         if (rw !== 0) return rw;
         return b.gamesPlayed - a.gamesPlayed || b.balance - a.balance;
       });

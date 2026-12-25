@@ -4,6 +4,7 @@ import { ShuttleIcon } from './ShuttleIcon';
 import { ClipboardPen, ListStart } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Court, RANK_COLORS, CourtQueueSlot, Member, Rank } from '../types';
+import { applyRankConfig, normalizeRankConfig, rankLabel } from '../lib/ranks';
 import { format } from 'date-fns';
 import { th } from 'date-fns/locale';
 
@@ -16,6 +17,7 @@ interface AppState {
   courts: Court[];
   courtQueues?: Record<string, CourtQueueSlot[]>;
   groupName?: string;
+  rankConfig?: unknown;
 }
 
 export function QueueView() {
@@ -73,6 +75,7 @@ export function QueueView() {
     );
   }
 
+  applyRankConfig(normalizeRankConfig(state.rankConfig));
   const allCourts = state.courts || [];
   const members = state.members || [];
   const queues = state.courtQueues || {};
@@ -95,16 +98,16 @@ export function QueueView() {
 
   const QueueChip = ({ p, hit }: { p: { name: string; rank: Rank }; hit: boolean }) => (
     <div className={cn('flex items-center gap-1 px-2 py-1 rounded-lg text-sm font-bold', RANK_COLORS[p.rank], hit && 'ring-2 ring-yellow-400')}>
-      <span className="text-xs font-bold opacity-70">{p.rank}</span>
+      <span className="text-xs font-bold opacity-70">{rankLabel(p.rank)}</span>
       <span>{p.name}</span>
     </div>
   );
 
   const Person = ({ name, rank, right }: { name: string; rank: Rank; right?: boolean }) => (
     <div className={cn('flex items-center gap-2', right && 'justify-end')}>
-      {!right && <span className={cn('w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0', RANK_COLORS[rank])}>{rank}</span>}
+      {!right && <span className={cn('w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0', RANK_COLORS[rank])}>{rankLabel(rank)}</span>}
       <span className={cn('font-bold text-base truncate', match(name) && 'bg-yellow-200 rounded px-1')}>{name}</span>
-      {right && <span className={cn('w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0', RANK_COLORS[rank])}>{rank}</span>}
+      {right && <span className={cn('w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0', RANK_COLORS[rank])}>{rankLabel(rank)}</span>}
     </div>
   );
 
@@ -226,7 +229,7 @@ export function QueueView() {
                 return (
                   <li key={m.id} className={cn('flex items-center gap-3 px-4 py-3', match(m.name) && 'bg-yellow-50')}>
                     <span className="w-7 text-center text-sm font-black text-on-surface/30">{i + 1}</span>
-                    <span className={cn('w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0', RANK_COLORS[m.rank])}>{m.rank}</span>
+                    <span className={cn('w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0', RANK_COLORS[m.rank])}>{rankLabel(m.rank)}</span>
                     <div className="flex-1 min-w-0">
                       <p className="font-bold truncate">{m.name}</p>
                       <p className="text-xs font-semibold text-on-surface/40">ตีไปแล้ว {m.gamesPlayed} เกม</p>

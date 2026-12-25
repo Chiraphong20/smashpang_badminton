@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { cn } from '../lib/utils';
 import { PlayerProfile, Rank, RANK_COLORS } from '../types';
+import { rankLabel } from '../lib/ranks';
 
 // กดที่รูปโปรไฟล์เพื่อดูรูปใหญ่ (ใช้เฉพาะจุดที่เปิด zoom) — ส่งเหตุการณ์ให้ PhotoViewer ตัวเดียวที่ติดไว้ใน App แสดงผล
 const openPhoto = (e: React.MouseEvent, src: string, name: string) => {
@@ -55,9 +56,9 @@ export function PlayerBadge({ rank, name, profile, className, textClass, zoom }:
     return (
       <div className={cn('relative shrink-0', className)}>
         <img src={src} alt={name} draggable={false} onClick={zoom ? e => openPhoto(e, src, name) : undefined} className={cn('w-full h-full object-cover rounded-[inherit] bg-white', zoom && 'cursor-zoom-in')} />
-        <span className={cn('absolute -bottom-1.5 -right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-black leading-none ring-2 ring-white', RANK_COLORS[rank])}>{rank}</span>
+        <span className={cn('absolute -bottom-1.5 -right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-black leading-none ring-2 ring-white', RANK_COLORS[rank])}>{rankLabel(rank)}</span>
       </div>
     );
   }
-  return <div className={cn('flex items-center justify-center font-black shrink-0', className, RANK_COLORS[rank], textClass)}>{rank}</div>;
+  return <div className={cn('flex items-center justify-center font-black shrink-0', className, RANK_COLORS[rank], textClass)}>{rankLabel(rank)}</div>;
 }

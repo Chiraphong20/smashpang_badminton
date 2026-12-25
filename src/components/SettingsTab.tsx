@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { Building2, LogOut, Megaphone, QrCode, Shapes, Trash2, UserRound, Wallet, type LucideIcon } from 'lucide-react';
+import { BarChart3, Building2, LogOut, Megaphone, QrCode, Shapes, Trash2, UserRound, Wallet, type LucideIcon } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { ModeIcon } from './Ico';
 import { Field, SettingRow, SettingsCard, SwitchRow, settingsInput } from './SettingsUI';
+import { RankSettings } from './RankSettings';
+import type { RankConfig } from '../lib/ranks';
 import { ListingEditor } from './ListingEditor';
 import { HelpersManager } from './HelpersManager';
 import { SignupManager } from './SignupManager';
@@ -10,7 +12,7 @@ import { ShareLink } from './ShareLink';
 import { PromptPayQR } from './PromptPayQR';
 import { parsePromptPayId } from '../lib/promptpay';
 import type { PlanInfo } from '../lib/api';
-import { Rank, SessionMode, ModeConfig, MODE_LABELS, MODE_THEME } from '../types';
+import { Member, Rank, SessionMode, ModeConfig, MODE_LABELS, MODE_THEME } from '../types';
 
 const MODE_INFO: Record<SessionMode, string> = {
   perGame: 'ค่าคอร์ดครั้งเดียว + ค่าลูกคิดตามเกมที่ตี',
@@ -29,6 +31,10 @@ interface Props {
   /** คืน false ถ้าลบไม่สำเร็จ */
   onFactoryReset: () => Promise<boolean>;
   rankMemory: Record<string, Rank>;
+  rankConfig: RankConfig;
+  onChangeRankConfig: (c: RankConfig) => void;
+  members: Member[];
+  onMoveRank: (ids: string[], rank: Rank) => void;
   onLogout: () => void;
   onSwitchGroup: () => void;
   plan?: PlanInfo | null;
@@ -50,15 +56,16 @@ export function SettingsTab({
   courtFeePerPerson, setCourtFeePerPerson,
   shuttlePrice, setShuttlePrice,
   onSeedMockHistory, onResetDay, onFactoryReset,
-  rankMemory, onLogout, onSwitchGroup, plan, isHelper, groupName = '', onRename, onImportSignups, promptPay, onChangePromptPay, queueUrl,
+  rankMemory, rankConfig, onChangeRankConfig, members, onMoveRank, onLogout, onSwitchGroup, plan, isHelper, groupName = '', onRename, onImportSignups, promptPay, onChangePromptPay, queueUrl,
   sessionMode, setSessionMode, modeConfig, setModeConfig
 }: Props) {
   const [nameDraft, setNameDraft] = useState(groupName);
   // หมวดตั้งค่า (จำหมวดล่าสุดในเครื่องนี้)
-  type Cat = 'general' | 'mode' | 'money' | 'queue' | 'listing' | 'account';
+  type Cat = 'general' | 'mode' | 'ranks' | 'money' | 'queue' | 'listing' | 'account';
   const allCats: { id: Cat; icon: LucideIcon; label: string; desc: string; ownerOnly?: boolean }[] = [
     { id: 'general', icon: Building2, label: 'ข้อมูลก๊วน', desc: 'ชื่อก๊วน แพ็กเกจ และผู้ช่วย', ownerOnly: true },
     { id: 'mode', icon: Shapes, label: 'โหมดการเล่น', desc: 'รูปแบบการจัดก๊วน และการบันทึกผลแพ้ชนะ' },
+    { id: 'ranks', icon: BarChart3, label: 'ระดับมือ', desc: 'เลือกระดับที่ก๊วนใช้ และตั้งชื่อเองได้', ownerOnly: true },
     { id: 'money', icon: Wallet, label: 'ราคาและรับเงิน', desc: isHelper ? 'ค่าสนามและค่าลูก' : 'ค่าสนาม ค่าลูก และพร้อมเพย์' },
     { id: 'queue', icon: QrCode, label: 'ลงชื่อและคิว', desc: 'ลิงก์ลงชื่อล่วงหน้า และหน้าดูคิวสดของผู้เล่น' },
     { id: 'listing', icon: Megaphone, label: 'หาสมาชิก', desc: 'ประกาศก๊วนบนหน้า "หาก๊วน"', ownerOnly: true },
@@ -208,6 +215,9 @@ export function SettingsTab({
               )}
             </>
           )}
+
+          {/* ระดับมือ */}
+          {curCat === 'ranks' && <RankSettings config={rankConfig} onChange={onChangeRankConfig} members={members} onMove={onMoveRank} />}
 
           {/* ราคาและรับเงิน */}
           {curCat === 'money' && (

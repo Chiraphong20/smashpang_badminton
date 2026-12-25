@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { appHostLabel, copyText, downloadElementPng, formatBillText } from '../lib/share';
 import { Member, PaymentRecord, RANK_COLORS, RANK_LEVEL_LABELS } from '../types';
+import { rankLabel } from '../lib/ranks';
 import { format } from 'date-fns';
 
 interface Props {
@@ -90,7 +91,7 @@ export function FinanceTab({ groupName, promptPay, members, paymentHistory, onMa
                 {pendingMembers.map(member => (
                   <div key={member.id} className="bg-white rounded-3xl p-5 shadow-sm border border-on-surface/5 flex items-center gap-4">
                     <div className={cn('w-12 h-12 rounded-2xl flex items-center justify-center font-black text-sm shrink-0', RANK_COLORS[member.rank])}>
-                      {member.rank}
+                      {rankLabel(member.rank)}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-bold text-on-surface">{member.name}</p>
@@ -150,7 +151,7 @@ export function FinanceTab({ groupName, promptPay, members, paymentHistory, onMa
               paymentHistory.map(record => (
                 <div key={record.id} className="bg-white rounded-2xl p-4 shadow-sm border border-on-surface/5 flex items-center gap-4">
                   <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center font-black text-xs shrink-0', RANK_COLORS[record.memberRank])}>
-                    {record.memberRank}
+                    {rankLabel(record.memberRank)}
                   </div>
                   <div className="flex-1">
                     <p className="font-bold text-sm">{record.memberName}</p>

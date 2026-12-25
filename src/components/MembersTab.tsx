@@ -4,7 +4,8 @@ import { UserPlus, Trash2, ChevronRight, FileText, X, Search, UserRound, LayoutG
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { RankPickerModal } from './RankPickerModal';
-import { Member, Rank, RANKS, RANK_GROUPS, RANK_COLORS, RANK_LEVEL_LABELS, GameRecord, SessionRecord, PlayerProfile } from '../types';
+import { Member, Rank, RANK_GROUPS, RANK_COLORS, RANK_LEVEL_LABELS, GameRecord, SessionRecord, PlayerProfile } from '../types';
+import { rankGroups } from '../lib/ranks';
 import { PlayerProfileModal } from './PlayerProfileModal';
 import { PlayerBadge } from './Avatar';
 import { CheckInList } from './CheckInList';
@@ -184,7 +185,7 @@ export function MembersTab({
         </button>
         <span className="w-px h-5 bg-on-surface/10 mx-1" />
         <span className="text-xs font-bold text-on-surface/40">ระดับมือ</span>
-        {RANK_GROUPS.map(g => {
+        {rankGroups(members).map(g => {
           const n = members.filter(m => g.ranks.includes(m.rank)).length;
           const on = rankSel.includes(g.id);
           const unset = g.id === '?';

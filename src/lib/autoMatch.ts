@@ -1,6 +1,7 @@
-import { Member, AutoMatchOpts, RANK_WEIGHTS } from '../types';
+import { Member, AutoMatchOpts } from '../types';
+import { rankWeight } from './ranks';
 
-const w = (m: Pick<Member, 'rank'>) => RANK_WEIGHTS[m.rank] || 0;
+const w = (m: Pick<Member, 'rank'>) => rankWeight(m.rank);
 
 const combinations = <T,>(arr: T[], k: number): T[][] => {
   if (k === 0) return [[]];

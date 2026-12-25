@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { X, Trophy, Flame, CalendarDays, Wallet, Users, Pencil, Camera, Move, Phone, MessageCircle, StickyNote, Trash2 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Member, GameRecord, SessionRecord, PlayerProfile, RANK_LEVEL_LABELS } from '../types';
+import { rankLabel } from '../lib/ranks';
 import { Avatar } from './Avatar';
 import { toWorkingImage, readPasted } from '../lib/image';
 import { AvatarCropper } from './AvatarCropper';
@@ -148,7 +149,7 @@ export function PlayerProfileModal({ playerId, members, gameHistory, sessionHist
               {!editing && profile?.nickname && <p className="text-sm font-bold opacity-90">“{profile.nickname}”</p>}
               {p.rank && (
                 <p className="text-sm font-bold opacity-85">
-                  ระดับ {p.rank}{RANK_LEVEL_LABELS[p.rank] ? ` · ${RANK_LEVEL_LABELS[p.rank]}` : ''}
+                  ระดับ {rankLabel(p.rank)}{RANK_LEVEL_LABELS[p.rank] ? ` · ${RANK_LEVEL_LABELS[p.rank]}` : ''}
                 </p>
               )}
               {onSaveProfile && !editing && (

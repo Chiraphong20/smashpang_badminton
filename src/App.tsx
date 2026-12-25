@@ -3,7 +3,8 @@ import { Ico, ModeIcon } from './components/Ico';
 import { Users, LayoutDashboard, Trophy, Banknote, UserPlus, Search, ShoppingCart, History, FileText, ChevronLeft, ChevronRight, Menu, Settings, BarChart3, LogOut, Clock as ClockIcon, Award, Palette, Command as CommandIcon, Headset, X, ListStart, TriangleAlert } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from './lib/utils';
-import { Member, Court, Rank, RANKS, RANK_COLORS, Snack, PaymentRecord, GameRecord, SessionRecord, CourtQueueSlot, QueuePlayer, SessionMode, ModeConfig, DEFAULT_MODE_CONFIG, PlayerProfile } from './types';
+import { Member, Court, Rank, RANK_COLORS, Snack, PaymentRecord, GameRecord, SessionRecord, CourtQueueSlot, QueuePlayer, SessionMode, ModeConfig, DEFAULT_MODE_CONFIG, PlayerProfile } from './types';
+import { DEFAULT_RANK_CONFIG, RankConfig, applyRankConfig, normalizeRankConfig, rankLabel, rankWeight } from './lib/ranks';
 import { format } from 'date-fns';
 import confetti from 'canvas-confetti';
 
@@ -41,7 +42,7 @@ import { PhotoViewer } from './components/Avatar';
 import { InstallApp } from './components/InstallApp';
 import { QueueView } from './components/QueueView';
 import { SignupPage } from './components/SignupPage';
-import { RANK_WEIGHTS, MODE_THEME, MODE_LABELS, AutoMatchOpts, DEFAULT_AUTO_OPTS } from './types';
+import { MODE_THEME, MODE_LABELS, AutoMatchOpts, DEFAULT_AUTO_OPTS } from './types';
 import { chooseAutoPlayers } from './lib/autoMatch';
 import { mergeMembersState } from './lib/mergeMembers';
 import { useModalHotkeys } from './hooks/useModalHotkeys';
@@ -182,6 +183,9 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
   const [playerProfiles, setPlayerProfiles] = useState<Record<string, PlayerProfile>>({});
   // บัญชีพร้อมเพย์รับเงิน (ใช้สร้าง QR พร้อมยอดในหน้าเก็บเงิน)
   const [promptPay, setPromptPay] = useState<{ id: string; name: string }>({ id: '', name: '' });
+  // ระดับมือที่ก๊วนตั้งเอง (เปิด/ปิด + ชื่อ) — ต้องตั้งก่อนวาดหน้าจอ เพื่อให้ทุกหน้าใช้ชุดเดียวกัน
+  const [rankConfig, setRankConfig] = useState<RankConfig>(DEFAULT_RANK_CONFIG);
+  applyRankConfig(rankConfig);
   // ค้างชำระ: รายการวันก่อนหน้าที่กด "ชำระแล้ว" (คีย์ sessionId:memberId) — ซ่อนออกจากรายการค้าง
   const [settledUnpaid, setSettledUnpaid] = useState<string[]>([]);
   const [showUnpaid, setShowUnpaid] = useState(false);
@@ -294,6 +298,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
         setRankMemory(combinedRankMemory);
         if (loadedState?.playerProfiles) setPlayerProfiles(loadedState.playerProfiles);
         if (loadedState?.promptPay) setPromptPay({ id: '', name: '', ...loadedState.promptPay });
+        setRankConfig(normalizeRankConfig(loadedState?.rankConfig));
         if (Array.isArray(loadedState?.settledUnpaid)) setSettledUnpaid(loadedState.settledUnpaid);
         loadedRef.current = true;
 
@@ -313,9 +318,9 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
   useEffect(() => {
     autoSaveStateRef.current = {
       members, courts, gameHistory, paymentHistory, sessionHistory,
-      rankMemory, courtFeePerPerson, shuttlePrice, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, settledUnpaid
+      rankMemory, courtFeePerPerson, shuttlePrice, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, settledUnpaid, rankConfig
     };
-  }, [members, courts, gameHistory, paymentHistory, sessionHistory, rankMemory, courtFeePerPerson, shuttlePrice, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, settledUnpaid]);
+  }, [members, courts, gameHistory, paymentHistory, sessionHistory, rankMemory, courtFeePerPerson, shuttlePrice, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, settledUnpaid, rankConfig]);
 
   // เวอร์ชันล่าสุดของข้อมูลที่เครื่องนี้รู้จัก (จาก DB) — ใช้กันเครื่อง/แท็บเก่า
   // save ทับข้อมูลใหม่แบบเงียบๆ (root cause ของเคสข้อมูลวันที่ 15/08 หาย)
@@ -436,11 +441,12 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
         modeConfig,
         playerProfiles,
         promptPay,
-        settledUnpaid
+        settledUnpaid,
+        rankConfig
       });
     }, 2000);
     return () => clearTimeout(handler);
-  }, [members, courts, gameHistory, paymentHistory, sessionHistory, courtFeePerPerson, shuttlePrice, rankMemory, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, settledUnpaid]);
+  }, [members, courts, gameHistory, paymentHistory, sessionHistory, courtFeePerPerson, shuttlePrice, rankMemory, snacks, sessionStartDate, courtQueues, sessionMode, modeConfig, playerProfiles, promptPay, settledUnpaid, rankConfig]);
 
   // Debounced save MASTER DATA (Permanent members & Settings) to MySQL
   useEffect(() => {
@@ -872,19 +878,19 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
   };
 
   const getWaitingList = useMemo(() => {
-    const minW = RANK_WEIGHTS[minRankFilter] || 0;
-    const maxW = RANK_WEIGHTS[maxRankFilter] || 15;
+    const minW = rankWeight(minRankFilter);
+    const maxW = rankWeight(maxRankFilter);
     const lower = Math.min(minW, maxW);
     const upper = Math.max(minW, maxW);
 
     return members
       .filter(m => m.status === 'waiting')
       .filter(m => {
-        const w = RANK_WEIGHTS[m.rank] || 0;
+        const w = rankWeight(m.rank);
         return w >= lower && w <= upper;
       })
       .sort((a, b) => a.gamesPlayed !== b.gamesPlayed ? a.gamesPlayed - b.gamesPlayed : a.checkInTime - b.checkInTime);
-  }, [members, minRankFilter, maxRankFilter]);
+  }, [members, minRankFilter, maxRankFilter, rankConfig]);
   // ── AUTO MATCH ──────────────────────────────────────────────────────────────
   // กฎ: คนเล่นน้อยลงก่อน | มือเดียวกันได้ ต่างกันได้ไม่เกิน 2 ระดับ | จัดทีมสมดุล
   const autoMatch = (courtId: string, opts: AutoMatchOpts = DEFAULT_AUTO_OPTS) => {
@@ -1761,7 +1767,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                   <div className="space-y-1.5">
                     {nextQueuePrompt.slot.teamA.map((p, i) => (
                       <div key={i} className="flex items-center gap-2">
-                        <span className={cn('w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold shrink-0', RANK_COLORS[p.rank])}>{p.rank}</span>
+                        <span className={cn('w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold shrink-0', RANK_COLORS[p.rank])}>{rankLabel(p.rank)}</span>
                         <span className="font-bold text-sm truncate">{p.name}</span>
                       </div>
                     ))}
@@ -1771,7 +1777,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                     {nextQueuePrompt.slot.teamB.map((p, i) => (
                       <div key={i} className="flex items-center justify-end gap-2">
                         <span className="font-bold text-sm truncate">{p.name}</span>
-                        <span className={cn('w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold shrink-0', RANK_COLORS[p.rank])}>{p.rank}</span>
+                        <span className={cn('w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold shrink-0', RANK_COLORS[p.rank])}>{rankLabel(p.rank)}</span>
                       </div>
                     ))}
                   </div>
@@ -2124,6 +2130,10 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                     onResetDay={resetDay}
                     onFactoryReset={factoryReset}
                     rankMemory={rankMemory}
+                    rankConfig={rankConfig}
+                    onChangeRankConfig={setRankConfig}
+                    members={members}
+                    onMoveRank={bulkUpdateRank}
                     onLogout={logout}
                     onSwitchGroup={switchGroup}
                     queueUrl={`${window.location.origin}${groupUrl(getGroupId(), '&queue')}`}

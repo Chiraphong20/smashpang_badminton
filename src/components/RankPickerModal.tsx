@@ -1,6 +1,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { Rank, RANKS, RANK_COLORS } from '../types';
+import { activeRanks, rankLabel } from '../lib/ranks';
 import { cn } from '../lib/utils';
 
 // เลือกระดับมือด้วยปุ่มใหญ่ๆ แตะครั้งเดียวเสร็จ (แทน dropdown ของเบราว์เซอร์ที่เล็กและต้องเลื่อน)
@@ -15,14 +16,14 @@ export function RankPickerModal({ title, subtitle, current, onPick, onClose }: {
           {subtitle && <p className="text-xs font-semibold text-on-surface/50">{subtitle}</p>}
         </div>
         <div className="grid grid-cols-4 gap-2.5">
-          {RANKS.map(r => (
+          {activeRanks().map(r => (
             <button key={r} onClick={() => onPick(r)}
               className={cn('h-14 rounded-2xl font-black text-lg transition-transform active:scale-90 hover:scale-105', RANK_COLORS[r], current === r && 'ring-4 ring-primary/40 ring-offset-2 scale-105')}>
-              {r}
+              {rankLabel(r)}
             </button>
           ))}
         </div>
-        {current && <p className="text-center text-xs font-semibold text-on-surface/45">ระดับปัจจุบัน: {current}</p>}
+        {current && <p className="text-center text-xs font-semibold text-on-surface/45">ระดับปัจจุบัน: {rankLabel(current)}</p>}
       </div>
     </div>
   );

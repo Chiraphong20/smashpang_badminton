@@ -4,6 +4,7 @@ import { Ico } from './Ico';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { Member, Snack, RANK_COLORS } from '../types';
+import { rankLabel } from '../lib/ranks';
 
 interface Props {
   member: Member;
@@ -207,7 +208,7 @@ export function POSModal({ member, snacks, onAddSnack, onClose, treatFor, onClea
           <div className="p-6 bg-on-surface/2 border-b border-on-surface/5">
             <div className="flex items-center gap-4">
               <div className={cn("w-14 h-14 rounded-2xl flex items-center justify-center font-black text-lg shrink-0 shadow-lg", RANK_COLORS[member.rank])}>
-                {member.rank}
+                {rankLabel(member.rank)}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[11px] font-black uppercase text-on-surface/30 tracking-widest">คุณลูกค้า</p>

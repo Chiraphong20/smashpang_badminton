@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
 import { toJpeg, toPng } from 'html-to-image';
 import { Member } from '../types';
+import { rankLabel } from './ranks';
 import { parsePromptPayId } from './promptpay';
 
 export const appOrigin = () =>
@@ -104,7 +105,7 @@ export function formatBillText({
   if (pending.length > 0) {
     lines.push(`⏳ ค้างชำระ (${pending.length} คน):`);
     pending.forEach(m => {
-      lines.push(`• ${m.name} (${m.rank}) — ฿${m.balance.toFixed(0)}`);
+      lines.push(`• ${m.name} (${rankLabel(m.rank)}) — ฿${m.balance.toFixed(0)}`);
     });
   } else {
     lines.push('✅ ทุกคนชำระครบแล้ว!');

@@ -4,6 +4,7 @@ import { X, FileText, UserPlus, Trash2, TriangleAlert } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { Rank, RANKS, RANK_COLORS, RANK_LEVEL_LABELS } from '../types';
+import { isRankActive, rankLabel } from '../lib/ranks';
 import { parseLineNames } from '../lib/lineNames';
 
 interface ParsedMember {
@@ -133,7 +134,7 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
       if (r === 'new' || r === 'member') status = r;
       else if (r === 'same') status = 'blocked';
       else {
-        final = `${base} ${p.rank}`;
+        final = `${base} ${rankLabel(p.rank)}`;
         const r2 = attempt(final);
         if (r2 === 'new' || r2 === 'member') status = 'renamed';
         else { final = base; status = 'blocked'; }
@@ -321,7 +322,7 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
                     </div>
                     {/* Rank selector */}
                     <div className="order-3 sm:order-none basis-full sm:basis-auto grid grid-cols-8 sm:grid-cols-5 gap-1 sm:shrink-0">
-                      {RANKS.map(r => (
+                      {RANKS.filter(r => isRankActive(r) || r === p.rank).map(r => (
                         <button key={r} onClick={() => updateRank(p.id, r)}
                           title={RANK_LEVEL_LABELS[r]}
                           className={cn(
@@ -330,7 +331,7 @@ export function ImportMembersModal({ open, onClose, onImport, rankMemory, existi
                               ? RANK_COLORS[r] + ' border-primary shadow-sm scale-110'
                               : 'bg-on-surface/5 text-on-surface/40 hover:bg-on-surface/10'
                           )}>
-                          {r}
+                          {rankLabel(r)}
                         </button>
                       ))}
                     </div>

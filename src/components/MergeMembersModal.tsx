@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, GitMerge, Search, Sparkles, Users, X } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { GameRecord, Member, PlayerProfile, Rank, RANKS, SessionRecord } from '../types';
+import { isRankActive, rankLabel } from '../lib/ranks';
 import { PlayerBadge } from './Avatar';
 import { findDuplicateClusters } from '../lib/mergeMembers';
 import { useModalHotkeys } from '../hooks/useModalHotkeys';
@@ -209,7 +210,7 @@ export function MergeMembersModal({
                           : 'bg-white text-amber-900 border-amber-200 hover:border-amber-400'
                       )}
                     >
-                      {cluster.map(m => `${m.name}${m.rank !== '?' ? ` (${m.rank})` : ''}`).join(' + ')}
+                      {cluster.map(m => `${m.name}${m.rank !== '?' ? ` (${rankLabel(m.rank)})` : ''}`).join(' + ')}
                     </button>
                   );
                 })}
@@ -355,8 +356,8 @@ export function MergeMembersModal({
                     className="w-full px-3 py-2.5 rounded-xl bg-white border border-on-surface/10 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/25"
                   >
                     <option value="?">ยังไม่ระบุ (?)</option>
-                    {RANKS.map(r => (
-                      <option key={r} value={r}>{r}</option>
+                    {RANKS.filter(r => isRankActive(r) || r === finalRank).map(r => (
+                      <option key={r} value={r}>{rankLabel(r)}</option>
                     ))}
                   </select>
                 </label>

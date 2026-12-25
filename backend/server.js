@@ -78,7 +78,7 @@ pub.get('/queue', async (req, res) => {
       return res.status(403).json({ error: 'plan_limit', message: 'แพ็กเกจของก๊วนนี้ไม่รองรับหน้าคิวสาธารณะ' });
     }
     const [states] = await pool.query(
-      "SELECT state_key, state_value FROM system_states WHERE group_id = ? AND state_key IN ('members', 'courts', 'courtQueues')",
+      "SELECT state_key, state_value FROM system_states WHERE group_id = ? AND state_key IN ('members', 'courts', 'courtQueues', 'rankConfig')",
       [gid]
     );
     const result = { groupName: groupRows[0].name };
@@ -746,7 +746,7 @@ r.post('/state', async (req, res) => {
   const { _version, ...stateObj } = req.body;
   try {
     // ผู้ช่วยแก้บัญชีพร้อมเพย์ไม่ได้ — คงค่าเดิมของเจ้าของไว้ (กันโอนเงินเข้าบัญชีอื่น)
-    if (req.groupRole === 'helper') delete stateObj.promptPay;
+    if (req.groupRole === 'helper') { delete stateObj.promptPay; delete stateObj.rankConfig; } // ชุดระดับมือก็เป็นของเจ้าของ
     const blocked = await gateState(gid, stateObj);
     if (blocked) return res.status(403).json({ error: 'plan_limit', ...blocked });
   } catch (err) {

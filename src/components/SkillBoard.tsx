@@ -4,7 +4,8 @@ import { ImageDown } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { appHostLabel, downloadElementPng } from '../lib/share';
 import { initialOf } from './Avatar';
-import { Member, PlayerProfile, Rank, RANKS, RANK_WEIGHTS, RANK_LEVEL_LABELS } from '../types';
+import { Member, PlayerProfile, Rank, RANKS, RANK_LEVEL_LABELS } from '../types';
+import { rankLabel, rankWeight } from '../lib/ranks';
 
 interface Props {
   members: Member[];
@@ -28,7 +29,7 @@ export function SkillBoard({ members, profiles, groupName, onOpenProfile }: Prop
   const ref = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
 
-  const levels = [...RANKS, '?' as Rank].sort((a, b) => (b === '?' ? -1 : RANK_WEIGHTS[b]) - (a === '?' ? -1 : RANK_WEIGHTS[a]))
+  const levels = [...RANKS, '?' as Rank].sort((a, b) => (b === '?' ? -1 : rankWeight(b)) - (a === '?' ? -1 : rankWeight(a)))
     .map(r => ({ rank: r, list: members.filter(m => m.rank === r).sort((a, b) => a.name.localeCompare(b.name, 'th')) }))
     .filter(l => l.list.length > 0);
 
@@ -70,7 +71,7 @@ export function SkillBoard({ members, profiles, groupName, onOpenProfile }: Prop
             <section key={rank} className={cn('rounded-[1.75rem] bg-white/90 border-2 p-3 sm:p-4 shadow-sm', f.ring)}>
               <div className="flex justify-center -mt-7 mb-3">
                 <span className={cn('px-6 py-1.5 rounded-2xl text-white font-headline font-black text-lg sm:text-xl shadow-md bg-gradient-to-r', f.head)}>
-                  {rank === '?' ? 'ยังไม่ระบุระดับมือ' : `มือ ${rank}`}{RANK_LEVEL_LABELS[rank] ? ` · ${RANK_LEVEL_LABELS[rank]}` : ''} <span className="text-sm font-bold opacity-80">({list.length})</span>
+                  {rank === '?' ? 'ยังไม่ระบุระดับมือ' : `มือ ${rankLabel(rank)}`}{RANK_LEVEL_LABELS[rank] ? ` · ${RANK_LEVEL_LABELS[rank]}` : ''} <span className="text-sm font-bold opacity-80">({list.length})</span>
                 </span>
               </div>
               <div className="grid grid-cols-4 gap-2 sm:gap-3">

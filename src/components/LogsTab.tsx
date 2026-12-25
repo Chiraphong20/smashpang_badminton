@@ -2,6 +2,7 @@ import React from 'react';
 import { Ico } from './Ico';
 import { ShuttleIcon } from './ShuttleIcon';
 import { GameRecord, Member, PaymentRecord, RANK_COLORS, SessionRecord, PlayerProfile } from '../types';
+import { rankLabel } from '../lib/ranks';
 import { SlotCard } from './CourtsTab';
 import { sessionPlayerIds } from '../lib/sessionStats';
 import { History, LayoutDashboard, Trophy, Clock, X, Check, Banknote, ShoppingCart, ChevronDown, ChevronUp, Calendar, Search, User, Pencil } from 'lucide-react';
@@ -414,7 +415,7 @@ export function LogsTab({ gameHistory, sessionHistory, members, paymentHistory, 
                       className="w-full flex items-center gap-3 px-4 py-3 hover:bg-primary/5 transition-colors text-left"
                     >
                       <div className={cn('w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0', RANK_COLORS[m.rank])}>
-                        {m.rank}
+                        {rankLabel(m.rank)}
                       </div>
                       <span className="font-bold text-sm">{m.name}</span>
                     </button>
@@ -538,7 +539,7 @@ export function LogsTab({ gameHistory, sessionHistory, members, paymentHistory, 
                       <div className="flex items-center -space-x-2">
                         {game.players.slice(0, 2).map((p, i) => (
                           <div key={`${p.id}-${i}`} className={cn('w-8 h-8 rounded-lg border-2 border-white flex items-center justify-center font-bold text-xs shadow-sm', RANK_COLORS[p.rank])}>
-                            {p.rank}
+                            {rankLabel(p.rank)}
                           </div>
                         ))}
                       </div>
@@ -551,7 +552,7 @@ export function LogsTab({ gameHistory, sessionHistory, members, paymentHistory, 
                       <div className="flex items-center -space-x-2">
                         {game.players.slice(2, 4).map((p, i) => (
                           <div key={`${p.id}-${i}`} className={cn('w-8 h-8 rounded-lg border-2 border-white flex items-center justify-center font-bold text-xs shadow-sm', RANK_COLORS[p.rank])}>
-                            {p.rank}
+                            {rankLabel(p.rank)}
                           </div>
                         ))}
                       </div>

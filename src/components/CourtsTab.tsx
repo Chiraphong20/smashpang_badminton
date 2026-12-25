@@ -6,7 +6,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { getGroupId, groupUrl } from '../lib/api';
 import { copyText } from '../lib/share';
-import { Member, Court, Snack, GameRecord, Rank, RANKS, RANK_GROUPS, AutoMatchOpts, DEFAULT_AUTO_OPTS, RANK_WEIGHTS, RANK_COLORS, RANK_LEVEL_LABELS, CourtQueueSlot, QueuePlayer, SessionMode, PlayerProfile } from '../types';
+import { Member, Court, Snack, GameRecord, Rank, RANKS, RANK_GROUPS, AutoMatchOpts, DEFAULT_AUTO_OPTS, RANK_COLORS, RANK_LEVEL_LABELS, CourtQueueSlot, QueuePlayer, SessionMode, PlayerProfile } from '../types';
+import { activeRanks, isRankActive, rankGroups as skillGroups, rankLabel, rankWeight, usableRank } from '../lib/ranks';
 import { format } from 'date-fns';
 import { POSModal } from './POSModal';
 import { PlayerBadge } from './Avatar';
@@ -213,7 +214,7 @@ export function PlayerModalPicker({ members, profiles = {}, currentPlayerId = nu
   const [picked, setPicked] = useState<string[]>([]);
   const [hi, setHi] = useState(0);
   const newMember = React.useContext(NewMemberCtx);
-  const [newRank, setNewRank] = useState<Rank>(() => { try { return (localStorage.getItem('sp_new_rank') as Rank) || '?'; } catch { return '?'; } });
+  const [newRank, setNewRank] = useState<Rank>(() => { try { return usableRank(localStorage.getItem('sp_new_rank') as Rank); } catch { return '?'; } });
   const single = max <= 1;
   const searchRef = useRef<HTMLInputElement>(null);
   // เครื่องที่มีเมาส์/คีย์บอร์ดจริง (คอม) โฟกัสช่องค้นหาให้เลย · มือถือไม่โฟกัส เพื่อไม่ให้แป้นพิมพ์เด้งขึ้นมาบังรายชื่อ
@@ -291,7 +292,7 @@ export function PlayerModalPicker({ members, profiles = {}, currentPlayerId = nu
               className={cn('shrink-0 px-3 py-1.5 rounded-full text-xs font-black border transition-colors', rankGroups.length === 0 ? 'bg-primary text-white border-primary' : 'bg-white text-on-surface/60 border-on-surface/10 hover:border-primary/40')}>
               ทั้งหมด {pool.length}
             </button>
-            {RANK_GROUPS.map(g => {
+            {skillGroups(pool).map(g => {
               const n = pool.filter(m => g.ranks.includes(m.rank)).length;
               const on = rankGroups.includes(g.id);
               return (
@@ -318,7 +319,7 @@ export function PlayerModalPicker({ members, profiles = {}, currentPlayerId = nu
                 <select value={newRank} onChange={e => { const r = e.target.value as Rank; setNewRank(r); try { localStorage.setItem('sp_new_rank', r); } catch { /* ignore */ } }}
                   aria-label="ระดับมือผู้เล่นใหม่" className="flex-1 min-w-0 bg-white rounded-xl border border-on-surface/10 px-2 py-2 text-sm font-bold">
                   <option value="?">ยังไม่ระบุ</option>
-                  {RANKS.map(r => <option key={r} value={r}>{r}</option>)}
+                  {activeRanks().map(r => <option key={r} value={r}>{rankLabel(r)}</option>)}
                 </select>
                 <button type="button" aria-label="เพิ่มผู้เล่นใหม่"
                   onClick={() => { const ok = newMember(q.trim(), newRank); if (ok !== false) setQ(q.trim()); }}
@@ -337,7 +338,7 @@ export function PlayerModalPicker({ members, profiles = {}, currentPlayerId = nu
                 <PlayerBadge rank={m.rank} name={m.name} profile={profiles[m.id]} className="w-10 h-10 rounded-xl text-sm" />
                 <div className="flex-1 min-w-0">
                   <p className="font-bold truncate">{m.name}{m.id === currentPlayerId && <span className="ml-2 text-xs text-primary font-black">อยู่ช่องนี้</span>}</p>
-                  <p className="text-xs text-on-surface/40">{RANK_LEVEL_LABELS[m.rank]}{RANK_LEVEL_LABELS[m.rank] ? ' · ' : ''}ระดับ {m.rank}</p>
+                  <p className="text-xs text-on-surface/40">{RANK_LEVEL_LABELS[m.rank]}{RANK_LEVEL_LABELS[m.rank] ? ' · ' : ''}ระดับ {rankLabel(m.rank)}</p>
                 </div>
                 <span className="shrink-0 text-right leading-none" title="จำนวนเกมที่ตีวันนี้">
                   <span className={cn('block font-headline font-black text-xl', m.gamesPlayed === 0 ? 'text-emerald-600' : 'text-on-surface/70')}>{m.gamesPlayed}</span>
@@ -449,7 +450,7 @@ function AutoMatchModal({ members, profiles = {}, opts, onChange, onRun, onClose
               {opts.ranks.length > 0 && <button onClick={() => onChange({ ...opts, ranks: [] })} className="text-xs font-black text-primary hover:underline shrink-0">ล้าง</button>}
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {RANKS.map(r => {
+              {RANKS.filter(r => isRankActive(r) || countOf(r) > 0 || opts.ranks.includes(r)).map(r => {
                 const n = countOf(r);
                 const on = opts.ranks.includes(r);
                 const peeking = peek === r;
@@ -457,9 +458,9 @@ function AutoMatchModal({ members, profiles = {}, opts, onChange, onRun, onClose
                   <span key={r} className={cn('inline-flex items-stretch rounded-xl border-2 overflow-hidden', on ? 'border-primary' : 'border-on-surface/10', n === 0 && 'opacity-40')}>
                     <button onClick={() => toggleRank(r)} disabled={n === 0 && !on} aria-pressed={on}
                       className={cn('px-2.5 py-1.5 text-xs font-black flex items-center gap-1.5', on ? 'bg-primary text-white' : 'bg-white text-on-surface/70 hover:bg-primary/5')}>
-                      {r} <span className={cn('text-[10px]', on ? 'text-white/80' : 'text-on-surface/40')}>{n}</span>
+                      {rankLabel(r)} <span className={cn('text-[10px]', on ? 'text-white/80' : 'text-on-surface/40')}>{n}</span>
                     </button>
-                    <button onClick={() => setPeek(peeking ? null : r)} disabled={n === 0} aria-label={`ดูรายชื่อระดับ ${r}`} title="ดูว่าระดับนี้มีใครบ้าง"
+                    <button onClick={() => setPeek(peeking ? null : r)} disabled={n === 0} aria-label={`ดูรายชื่อระดับ ${rankLabel(r)}`} title="ดูว่าระดับนี้มีใครบ้าง"
                       className={cn('px-1.5 border-l-2 flex items-center', on ? 'border-primary' : 'border-on-surface/10', peeking ? 'bg-amber-100 text-amber-700' : 'bg-white text-on-surface/40 hover:text-primary')}>
                       <Eye size={13} />
                     </button>
@@ -471,7 +472,7 @@ function AutoMatchModal({ members, profiles = {}, opts, onChange, onRun, onClose
             {peek && (
               <div className="rounded-2xl bg-background p-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-black">ระดับ {peek} · {peeked.length} คน (เรียงเกมน้อย → มาก)</p>
+                  <p className="text-xs font-black">ระดับ {rankLabel(peek)} · {peeked.length} คน (เรียงเกมน้อย → มาก)</p>
                   <button onClick={() => setPeek(null)} className="text-on-surface/40 hover:text-on-surface" aria-label="ปิดรายชื่อ"><X size={14} /></button>
                 </div>
                 <div className="grid sm:grid-cols-2 gap-1.5">
@@ -619,7 +620,7 @@ export function SlotCard({ slotIndex, courtId, playerId, team, members, onSelect
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <p title={player.name} className="font-headline font-black text-sm sm:text-base leading-snug line-clamp-2 break-words max-w-full">{player.name}</p>
-                <span className={cn('px-2.5 py-0.5 rounded-full text-xs font-black border', rankPill(player.rank))}>{player.rank}</span>
+                <span className={cn('px-2.5 py-0.5 rounded-full text-xs font-black border', rankPill(player.rank))}>{rankLabel(player.rank)}</span>
               </div>
               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                 <span className={cn('hidden 2xl:inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black', isA ? 'bg-blue-100 text-blue-700' : 'bg-orange-100 text-orange-600')}>ทีม {team}</span>
@@ -861,7 +862,7 @@ function GameRow({ game, onEditGame, onUndoGame, shuttlePrice }: {
               <div className="flex flex-wrap gap-1">
                 {list.map(p => (
                   <span key={p.id} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-white border border-on-surface/5 text-xs font-bold">
-                    <span className={cn('px-1 rounded text-[10px] font-black', RANK_COLORS[p.rank])}>{p.rank}</span>{p.name}
+                    <span className={cn('px-1 rounded text-[10px] font-black', RANK_COLORS[p.rank])}>{rankLabel(p.rank)}</span>{p.name}
                   </span>
                 ))}
               </div>
@@ -987,7 +988,7 @@ export function CourtsTab({
   const [editingSlot, setEditingSlot] = useState<{ courtId: string; slot?: CourtQueueSlot } | null>(null);
   const [placeMenu, setPlaceMenu] = useState<string | null>(null); // id ของคิวที่กำลังเลือกคอร์ทปลายทาง
 
-  const rankOptions = [...RANKS].reverse(); // from lower to higher P+ to VIP1
+  const rankOptions = RANKS.filter(r => isRankActive(r) || r === 'P+' || r === 'VIP1' || r === minRankFilter || r === maxRankFilter).reverse(); // from lower to higher P+ to VIP1
 
   useEffect(() => {
     if (!courts.find(c => c.id === selectedCourtId)) setSelectedCourtId(courts[0]?.id ?? null);
@@ -1012,11 +1013,11 @@ export function CourtsTab({
       return m.name.toLowerCase().includes(query);
     })
     .filter(m => {
-      const minW = RANK_WEIGHTS[minRankFilter] || 0;
-      const maxW = RANK_WEIGHTS[maxRankFilter] || 15;
+      const minW = rankWeight(minRankFilter);
+      const maxW = rankWeight(maxRankFilter);
       const lower = Math.min(minW, maxW);
       const upper = Math.max(minW, maxW);
-      const w = RANK_WEIGHTS[m.rank] || 0;
+      const w = rankWeight(m.rank);
       return w >= lower && w <= upper;
     })
     .sort((a, b) => sortBy === 'wait' ? a.checkInTime - b.checkInTime
@@ -1328,8 +1329,8 @@ export function CourtsTab({
         <AutoMatchModal
           members={members.filter(m => {
             if (m.status !== 'waiting' || selected.players.includes(m.id)) return false;
-            const lo = Math.min(RANK_WEIGHTS[minRankFilter] || 0, RANK_WEIGHTS[maxRankFilter] || 15), hi = Math.max(RANK_WEIGHTS[minRankFilter] || 0, RANK_WEIGHTS[maxRankFilter] || 15);
-            const w = RANK_WEIGHTS[m.rank] || 0;
+            const lo = Math.min(rankWeight(minRankFilter), rankWeight(maxRankFilter)), hi = Math.max(rankWeight(minRankFilter), rankWeight(maxRankFilter));
+            const w = rankWeight(m.rank);
             return w >= lo && w <= hi;
           })}
           profiles={profiles}
@@ -1489,12 +1490,12 @@ export function CourtsTab({
                   <BarChart3 size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface/50 pointer-events-none" />
                   <select value={minRankFilter} onChange={e => setMinRankFilter(e.target.value as Rank)} title="ระดับต่ำสุด"
                     className="flex-1 min-w-0 py-2.5 bg-transparent text-sm font-black appearance-none outline-none">
-                    {rankOptions.map(r => <option key={r} value={r}>{r}</option>)}
+                    {rankOptions.map(r => <option key={r} value={r}>{isRankActive(r) ? rankLabel(r) : 'ทุกมือ'}</option>)}
                   </select>
                   <span className="text-on-surface/30 font-black">–</span>
                   <select value={maxRankFilter} onChange={e => setMaxRankFilter(e.target.value as Rank)} title="ระดับสูงสุด"
                     className="flex-1 min-w-0 py-2.5 bg-transparent text-sm font-black appearance-none outline-none text-right pr-1">
-                    {rankOptions.map(r => <option key={r} value={r}>{r}</option>)}
+                    {rankOptions.map(r => <option key={r} value={r}>{isRankActive(r) ? rankLabel(r) : 'ทุกมือ'}</option>)}
                   </select>
                 </div>
               </div>
@@ -1520,7 +1521,7 @@ export function CourtsTab({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-headline font-black text-base truncate max-w-full">{m.name}</p>
-                      <span className={cn('px-2.5 py-0.5 rounded-full text-xs font-black border', rankPill(m.rank))}>{m.rank}</span>
+                      <span className={cn('px-2.5 py-0.5 rounded-full text-xs font-black border', rankPill(m.rank))}>{rankLabel(m.rank)}</span>
                     </div>
                     <p className="text-xs font-semibold text-on-surface/55 truncate">
                       เล่นแล้ว {m.gamesPlayed} เกม · รอ {waitMins} นาที
@@ -1793,7 +1794,7 @@ export function CourtsTab({
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   {slot.teamA.map((p, i) => (
                                     <div key={i} className={cn('flex items-center gap-1 px-2 py-1 rounded-lg text-sm font-bold', RANK_COLORS[p.rank])}>
-                                      <span className="text-xs font-bold opacity-70">{p.rank}</span>
+                                      <span className="text-xs font-bold opacity-70">{rankLabel(p.rank)}</span>
                                       <span>{p.name}</span>
                                     </div>
                                   ))}
@@ -1804,7 +1805,7 @@ export function CourtsTab({
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   {slot.teamB.map((p, i) => (
                                     <div key={i} className={cn('flex items-center gap-1 px-2 py-1 rounded-lg text-sm font-bold', RANK_COLORS[p.rank])}>
-                                      <span className="text-xs font-bold opacity-70">{p.rank}</span>
+                                      <span className="text-xs font-bold opacity-70">{rankLabel(p.rank)}</span>
                                       <span>{p.name}</span>
                                     </div>
                                   ))}
