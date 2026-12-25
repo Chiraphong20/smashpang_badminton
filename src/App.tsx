@@ -1734,7 +1734,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
       <div className="min-h-screen bg-background flex flex-col lg:flex-row">
         {/* Sidebar */}
         <aside className={cn(
-          "hidden lg:flex flex-col fixed left-0 top-0 h-screen bg-primary text-on-primary transition-all duration-300 z-[100]",
+          "hidden lg:flex flex-col fixed left-0 top-0 h-screen bg-primary text-on-primary transition-all duration-300 z-[100] overflow-y-auto overflow-x-hidden [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.25)_transparent]",
           isSidebarCollapsed ? "w-20 p-3" : "w-72 p-5"
         )}>
           <div className={cn("mb-6 flex transition-all", isSidebarCollapsed ? "flex-col items-center gap-3 pt-3" : "items-center gap-3 px-1 pt-5")}>
@@ -1754,7 +1754,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
             </button>
           </div>
 
-          <nav className="flex-1 space-y-1.5" aria-label="เมนูหลัก">
+          <nav className="flex-1 shrink-0 space-y-1.5" aria-label="เมนูหลัก">
             {tabs.map(item => {
               const on = activeTab === item.id;
               return (
