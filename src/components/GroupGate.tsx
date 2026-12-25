@@ -1,3 +1,4 @@
+import { GroupLogo } from './GroupLogo';
 import React, { useEffect, useState } from 'react';
 import { Ico } from './Ico';
 import { Check, Pencil, Settings, Trash2 } from 'lucide-react';
@@ -191,8 +192,9 @@ function OwnerArea({ me, myGroups, notice, onReload, onLogout }: {
               return (
                 <div key={g.id} className="flex items-stretch gap-1.5">
                   <button onClick={() => enter(g.id)} disabled={g.status === 'suspended'}
-                    className="flex-1 min-w-0 flex items-center justify-between px-5 py-3 border-2 border-gray-100 hover:border-primary/40 hover:bg-primary/5 rounded-xl transition-all text-left disabled:opacity-40">
-                    <span className="min-w-0">
+                    className="flex-1 min-w-0 flex items-center gap-3 px-4 py-3 border-2 border-gray-100 hover:border-primary/40 hover:bg-primary/5 rounded-xl transition-all text-left disabled:opacity-40">
+                    <GroupLogo name={g.name} url={g.logoUrl} className="w-10 h-10 rounded-xl text-lg bg-primary/10 text-primary" />
+                    <span className="min-w-0 flex-1">
                       <span className="block font-bold text-gray-900 truncate">{g.name}</span>
                       <span className="block text-xs text-gray-400">{g.id}{g.role === 'helper' ? ` · ผู้ช่วย${g.ownerName ? ' ของ ' + g.ownerName : ''}` : g.name === g.id ? ' · ยังไม่ได้ตั้งชื่อ' : ''}{g.status === 'suspended' ? ' · ถูกระงับ' : ''}</span>
                     </span>

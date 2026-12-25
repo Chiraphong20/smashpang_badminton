@@ -9,6 +9,7 @@ import { format } from 'date-fns';
 import { th } from 'date-fns/locale';
 
 import { apiFetch, getGroupId, groupUrl } from '../lib/api';
+import { GroupLogo } from './GroupLogo';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -17,6 +18,7 @@ interface AppState {
   courts: Court[];
   courtQueues?: Record<string, CourtQueueSlot[]>;
   groupName?: string;
+  logoUrl?: string;
   rankConfig?: unknown;
 }
 
@@ -117,7 +119,8 @@ export function QueueView() {
       <div className="bg-primary text-white sticky top-0 z-10 shadow-xl shadow-primary/20">
         <div className="max-w-2xl mx-auto px-5 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="text-3xl"><Ico i={ShuttleIcon} /></span>
+            <GroupLogo name={state.groupName || ''} url={state.logoUrl} className="w-11 h-11 rounded-xl"
+              fallback={<span className="text-3xl"><Ico i={ShuttleIcon} /></span>} />
             <div>
               <h1 className="font-headline font-black text-xl leading-none">{state.groupName || 'คิวแบดมินตัน'}</h1>
               <p className="text-xs text-white/50 mt-0.5">คิวสด · Live Queue Board</p>

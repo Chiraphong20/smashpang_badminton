@@ -2,6 +2,7 @@ import express from 'express';
 import { pool } from './db.js';
 import { effectivePlanForGroup } from './plans.js';
 import { requireOwnerRole } from './auth.js';
+import { logoUrl, mountPublicLogo } from './logo.js';
 
 // หน้า "หาก๊วน" — เจ้าของก๊วนเปิดประกาศรับสมาชิกได้ (วัน/เวลา/สถานที่/ระดับมือ)
 // ข้อมูลสาธารณะไม่ส่ง id (รหัสเข้าก๊วน) ออกไป — คนที่สนใจติดต่อผ่านช่องทางที่เจ้าของก๊วนใส่ไว้
@@ -43,6 +44,7 @@ function toDto(row) {
     price: row.price || '',
     contact: row.contact || '',
     posterUrl: row.poster_key ? `/api/listings/poster/${row.poster_key}?v=${Number(row.updated_at)}` : '',
+    logoUrl: logoUrl(row.group_id, row.logo_at),
     updatedAt: Number(row.updated_at),
   };
 }
@@ -85,6 +87,7 @@ export function sanitize(body) {
 
 // ── สาธารณะ: GET /api/listings?day=0-6&level=S1&q=ข้อความ ──
 export const listings = express.Router();
+mountPublicLogo(listings);
 // รูปโปสเตอร์ของก๊วนที่เปิดประกาศ (key = แฮชของรหัสก๊วน ไม่เผยรหัสจริง)
 listings.get('/poster/:key', async (req, res) => {
   try {
@@ -108,7 +111,7 @@ listings.get('/poster/:key', async (req, res) => {
 listings.get('/', async (req, res) => {
   try {
     const [rows] = await pool.query(
-      `SELECT g.name, l.group_id, l.listed, l.description, l.venue, l.area, l.map_url, l.schedule, l.levels, l.price, l.contact, l.updated_at,
+      `SELECT g.name, g.logo_at, l.group_id, l.listed, l.description, l.venue, l.area, l.map_url, l.schedule, l.levels, l.price, l.contact, l.updated_at,
          IF(l.poster IS NULL OR l.poster = '', NULL, LEFT(SHA2(l.group_id, 256), 16)) AS poster_key
        FROM group_listings l
        JOIN \`groups\` g ON g.id = l.group_id
@@ -134,12 +137,12 @@ export function mountGroupListing(r) {
   r.get('/listing', async (req, res) => {
     try {
       const [rows] = await pool.query(
-        'SELECT g.name, l.* FROM `groups` g LEFT JOIN group_listings l ON l.group_id = g.id WHERE g.id = ?',
+        'SELECT g.name, g.logo_at, l.* FROM `groups` g LEFT JOIN group_listings l ON l.group_id = g.id WHERE g.id = ?',
         [req.params.gid]
       );
       const row = rows[0];
       if (!row) return res.status(404).json({ error: 'group_not_found' });
-      res.json({ listed: !!row.listed, ...toDto({ ...row, updated_at: row.updated_at || 0 }), poster: row.poster || '' });
+      res.json({ listed: !!row.listed, ...toDto({ ...row, group_id: req.params.gid, updated_at: row.updated_at || 0 }), poster: row.poster || '' });
     } catch (err) {
       console.error(err);
       res.status(500).json({ error: 'server_error' });

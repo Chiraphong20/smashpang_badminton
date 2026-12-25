@@ -1,3 +1,4 @@
+import { logoUrl } from './logo.js';
 import crypto from 'crypto';
 import express from 'express';
 import { pool } from './db.js';
@@ -239,17 +240,17 @@ me.put('/contact', wrap(async (req, res) => {
 }));
 
 me.get('/groups', wrap(async (req, res) => {
-  const [rows] = await pool.query('SELECT id, name, status, created_at FROM `groups` WHERE owner_id = ? ORDER BY created_at DESC', [req.user.id]);
-  res.json(rows.map(g => ({ id: g.id, name: g.name, status: g.status, createdAt: Number(g.created_at), role: 'owner' })));
+  const [rows] = await pool.query('SELECT id, name, status, created_at, logo_at FROM `groups` WHERE owner_id = ? ORDER BY created_at DESC', [req.user.id]);
+  res.json(rows.map(g => ({ id: g.id, name: g.name, status: g.status, createdAt: Number(g.created_at), role: 'owner', logoUrl: logoUrl(g.id, g.logo_at) })));
 }));
 
 // ก๊วนที่ฉันเป็นผู้ช่วย
 me.get('/helping', wrap(async (req, res) => {
   const [rows] = await pool.query(
-    'SELECT g.id, g.name, g.status, g.created_at, u.display_name AS owner_name FROM group_helpers h JOIN `groups` g ON g.id = h.group_id LEFT JOIN users u ON u.id = g.owner_id WHERE h.user_id = ? ORDER BY h.added_at DESC',
+    'SELECT g.id, g.name, g.status, g.created_at, g.logo_at, u.display_name AS owner_name FROM group_helpers h JOIN `groups` g ON g.id = h.group_id LEFT JOIN users u ON u.id = g.owner_id WHERE h.user_id = ? ORDER BY h.added_at DESC',
     [req.user.id]
   );
-  res.json(rows.map(g => ({ id: g.id, name: g.name, status: g.status, createdAt: Number(g.created_at), role: 'helper', ownerName: g.owner_name })));
+  res.json(rows.map(g => ({ id: g.id, name: g.name, status: g.status, createdAt: Number(g.created_at), role: 'helper', ownerName: g.owner_name, logoUrl: logoUrl(g.id, g.logo_at) })));
 }));
 
 // จัดการผู้ช่วย — เจ้าของก๊วน (หรือแอดมินระบบ) เท่านั้น

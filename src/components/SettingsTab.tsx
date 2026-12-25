@@ -6,6 +6,7 @@ import { Field, SettingRow, SettingsCard, SwitchRow, settingsInput } from './Set
 import { RankSettings } from './RankSettings';
 import type { RankConfig } from '../lib/ranks';
 import { ListingEditor } from './ListingEditor';
+import { LogoEditor } from './LogoEditor';
 import { HelpersManager } from './HelpersManager';
 import { SignupManager } from './SignupManager';
 import { ShareLink } from './ShareLink';
@@ -41,6 +42,8 @@ interface Props {
   /** ผู้ช่วย: ซ่อนส่วนที่เป็นของเจ้าของก๊วน (แพ็กเกจ พร้อมเพย์ ประกาศ ล้างข้อมูล) */
   isHelper?: boolean;
   groupName?: string;
+  logoUrl?: string;
+  onChangeLogo?: (url: string) => void;
   onRename?: (name: string, slot: null) => Promise<boolean>;
   onImportSignups?: (names: string[]) => void;
   promptPay?: { id: string; name: string };
@@ -56,14 +59,14 @@ export function SettingsTab({
   courtFeePerPerson, setCourtFeePerPerson,
   shuttlePrice, setShuttlePrice,
   onSeedMockHistory, onResetDay, onFactoryReset,
-  rankMemory, rankConfig, onChangeRankConfig, members, onMoveRank, onLogout, onSwitchGroup, plan, isHelper, groupName = '', onRename, onImportSignups, promptPay, onChangePromptPay, queueUrl,
+  rankMemory, rankConfig, onChangeRankConfig, members, onMoveRank, onLogout, onSwitchGroup, plan, isHelper, groupName = '', logoUrl = '', onChangeLogo, onRename, onImportSignups, promptPay, onChangePromptPay, queueUrl,
   sessionMode, setSessionMode, modeConfig, setModeConfig
 }: Props) {
   const [nameDraft, setNameDraft] = useState(groupName);
   // หมวดตั้งค่า (จำหมวดล่าสุดในเครื่องนี้)
   type Cat = 'general' | 'mode' | 'ranks' | 'money' | 'queue' | 'listing' | 'account';
   const allCats: { id: Cat; icon: LucideIcon; label: string; desc: string; ownerOnly?: boolean }[] = [
-    { id: 'general', icon: Building2, label: 'ข้อมูลก๊วน', desc: 'ชื่อก๊วน แพ็กเกจ และผู้ช่วย', ownerOnly: true },
+    { id: 'general', icon: Building2, label: 'ข้อมูลก๊วน', desc: 'ชื่อ โลโก้ แพ็กเกจ และผู้ช่วย', ownerOnly: true },
     { id: 'mode', icon: Shapes, label: 'โหมดการเล่น', desc: 'รูปแบบการจัดก๊วน และการบันทึกผลแพ้ชนะ' },
     { id: 'ranks', icon: BarChart3, label: 'ระดับมือ', desc: 'เลือกระดับที่ก๊วนใช้ และตั้งชื่อเองได้', ownerOnly: true },
     { id: 'money', icon: Wallet, label: 'ราคาและรับเงิน', desc: isHelper ? 'ค่าสนามและค่าลูก' : 'ค่าสนาม ค่าลูก และพร้อมเพย์' },
@@ -138,6 +141,8 @@ export function SettingsTab({
                   {nameMsg && <p className="text-xs font-bold text-emerald-600">{nameMsg}</p>}
                 </SettingsCard>
               )}
+
+              {onChangeLogo && <LogoEditor groupName={groupName} logoUrl={logoUrl} onChange={onChangeLogo} />}
 
               {plan && (
                 <SettingsCard title={`แพ็กเกจ ${plan.plan.name}`} desc={plan.plan.price || undefined}

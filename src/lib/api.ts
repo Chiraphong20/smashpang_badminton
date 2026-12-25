@@ -64,7 +64,7 @@ export const apiJson = (path: string, body: unknown, method = 'POST') =>
     body: JSON.stringify(body),
   });
 
-export async function fetchGroupInfo(gid: string): Promise<{ id: string; name: string; pinLength: number; suspended?: boolean; schedule?: ListingSlot[] } | null> {
+export async function fetchGroupInfo(gid: string): Promise<{ id: string; name: string; pinLength: number; suspended?: boolean; schedule?: ListingSlot[]; logoUrl?: string } | null> {
   try {
     const res = await fetch(`${API_BASE}/api/g/${encodeURIComponent(gid)}/info`);
     return res.ok ? await res.json() : null;
@@ -74,7 +74,7 @@ export async function fetchGroupInfo(gid: string): Promise<{ id: string; name: s
 // ───────────────────────── บัญชีผู้ใช้ (เจ้าของก๊วน / แอดมินระบบ) ─────────────────────────
 export interface Me { id: string; email: string | null; username: string | null; displayName: string; role: 'owner' | 'admin'; status: string;
   contact?: { name: string; phone: string; line: string; showPhone: boolean; showLine: boolean }; contactDone?: boolean; linked?: { line: boolean; facebook: boolean } }
-export interface MyGroup { id: string; name: string; status: string; createdAt: number; role?: 'owner' | 'helper'; ownerName?: string | null }
+export interface MyGroup { id: string; name: string; status: string; createdAt: number; role?: 'owner' | 'helper'; ownerName?: string | null; logoUrl?: string }
 
 const USER_TOKEN_KEY = 'sp_user_token';
 export const getUserToken = (): string | null => { try { return localStorage.getItem(USER_TOKEN_KEY); } catch { return null; } };
@@ -129,6 +129,8 @@ export interface Listing {
   contact: string;
   /** โปสเตอร์ของก๊วน (ถ้ามี) */
   posterUrl?: string;
+  /** โลโก้ก๊วน ('' = ไม่มี) */
+  logoUrl?: string;
   updatedAt: number;
 }
 

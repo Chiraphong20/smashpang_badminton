@@ -4,6 +4,7 @@ import { cn } from '../lib/utils';
 import { Listing, fetchListings, DAY_NAMES } from '../lib/api';
 import { RANKS } from '../types';
 import { authField } from './AuthShell';
+import { GroupLogo } from './GroupLogo';
 
 // หน้าสาธารณะสำหรับนักแบดที่อยากหาก๊วนตี: /?find
 export function FindGroups() {
@@ -101,9 +102,12 @@ export function GroupCard({ g, day }: { g: Listing; day: number | null }) {
           )}
         </>
       )}
-      <div>
-        <h2 className="font-headline font-black text-2xl text-gray-900 break-words">{g.name}</h2>
-        {g.description && <p className="text-sm text-gray-500 mt-1 break-words">{g.description}</p>}
+      <div className="space-y-2">
+        <div className="flex items-center gap-3">
+          <GroupLogo name={g.name} url={g.logoUrl} className="w-14 h-14 rounded-2xl text-2xl bg-primary/10 text-primary" />
+          <h2 className="font-headline font-black text-2xl text-gray-900 break-words min-w-0">{g.name}</h2>
+        </div>
+        {g.description && <p className="text-sm text-gray-500 break-words">{g.description}</p>}
       </div>
 
       <ul className="space-y-2 text-sm text-gray-700">

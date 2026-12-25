@@ -21,6 +21,7 @@ import { THEMES, getTheme, applyTheme, setTheme } from './lib/themes';
 import { computeUnpaid, bakeSettled, applySettled, dayPayments, sumPayments } from './lib/unpaid';
 import { contactLink } from './lib/contact';
 import { Landing } from './components/Landing';
+import { GroupLogo } from './components/GroupLogo';
 import { apiFetch, apiJson, getUserToken, userApi, Me, getGroupId, getToken, clearToken, clearUserToken, isQueueMode, isSignupMode, fetchGroupInfo, rememberGroup, groupUrl, formatSlot, ListingSlot, fetchPlan, PlanInfo, getGroupRole, consumeLoginHash } from './lib/api';
 
 // กลับมาจากการเข้าสู่ระบบด้วย LINE/Facebook — เก็บ token ก่อนเรนเดอร์หน้าแรก
@@ -77,6 +78,7 @@ export default function App() {
   const gid = getGroupId();
   const [groupName, setGroupName] = useState<string | null>(null);
   const [schedule, setSchedule] = useState<ListingSlot[]>([]);
+  const [logoUrl, setLogoUrl] = useState('');
   const [groupMissing, setGroupMissing] = useState(false);
   const [authed, setAuthed] = useState(() => !!getToken(gid));
 
@@ -86,6 +88,7 @@ export default function App() {
       if (!info) { setGroupMissing(true); return; }
       if (info.suspended) { setGroupMissing(true); return; }
       setGroupName(info.name);
+      setLogoUrl(info.logoUrl ?? '');
       setSchedule(info.schedule ?? []);
       rememberGroup({ id: info.id, name: info.name });
     });
@@ -124,10 +127,10 @@ export default function App() {
     }
     return true;
   };
-  return <GroupApp isHelper={getGroupRole(gid) === 'helper'} groupName={groupName} schedule={schedule} needsName={groupName === gid} onRename={renameGroup} />;
+  return <GroupApp isHelper={getGroupRole(gid) === 'helper'} groupName={groupName} logoUrl={logoUrl} onChangeLogo={setLogoUrl} schedule={schedule} needsName={groupName === gid} onRename={renameGroup} />;
 }
 
-function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHelper: boolean; groupName: string; schedule: ListingSlot[]; needsName: boolean; onRename: (name: string, setup: SetupData | null) => Promise<boolean> }) {
+function GroupApp({ isHelper, groupName, logoUrl, onChangeLogo, schedule, needsName, onRename }: { isHelper: boolean; groupName: string; logoUrl: string; onChangeLogo: (url: string) => void; schedule: ListingSlot[]; needsName: boolean; onRename: (name: string, setup: SetupData | null) => Promise<boolean> }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [courts, setCourts] = useState<Court[]>([]);
   const [snacks, setSnacks] = useState<Snack[]>([]);
@@ -1822,7 +1825,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
           isSidebarCollapsed ? "w-20 p-3" : "w-72 p-5"
         )}>
           <div className={cn("mb-6 flex transition-all", isSidebarCollapsed ? "flex-col items-center gap-3 pt-3" : "items-center gap-3 px-1 pt-5")}>
-            <div className="w-12 h-12 bg-white/15 rounded-2xl flex items-center justify-center text-white font-black italic text-2xl shrink-0">{groupName.charAt(0).toUpperCase()}</div>
+            <GroupLogo name={groupName} url={logoUrl} className="w-12 h-12 bg-white/15 rounded-2xl text-white italic text-2xl" />
             {!isSidebarCollapsed && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-w-0 flex-1">
                 <h4 className="font-headline font-black text-xl text-white tracking-tight line-clamp-2 break-words">{groupName}</h4>
@@ -2113,6 +2116,8 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
                   <SettingsTab
                     isHelper={isHelper}
                     groupName={groupName}
+                    logoUrl={logoUrl}
+                    onChangeLogo={onChangeLogo}
                     onRename={onRename}
                     onImportSignups={signupOn ? importSignups : undefined}
                     plan={plan}
@@ -2148,7 +2153,7 @@ function GroupApp({ isHelper, groupName, schedule, needsName, onRename }: { isHe
         <nav className="hidden md:flex lg:hidden fixed top-0 left-0 right-0 z-[100] bg-white/95 backdrop-blur-xl border-b border-on-surface/8 shadow-sm h-14 items-center px-4 gap-2">
           {/* Logo */}
           <div className="flex items-center gap-2.5 shrink-0 mr-3">
-            <div className="w-8 h-8 bg-primary rounded-xl flex items-center justify-center text-white font-black italic text-sm shadow-md shadow-primary/25">{groupName.charAt(0).toUpperCase()}</div>
+            <GroupLogo name={groupName} url={logoUrl} className="w-8 h-8 bg-primary rounded-xl text-white italic text-sm shadow-md shadow-primary/25" />
             <span className="font-headline font-black text-base text-on-surface truncate max-w-[10rem]">{groupName}</span>
           </div>
 

@@ -7,6 +7,7 @@ import { touchGroup, mountGroupActivity } from './activity.js';
 import { auth, me, admin, publicConfig } from './users.js';
 import { oauth } from './oauth.js';
 import { listings, mountGroupListing } from './listings.js';
+import { logoUrl, mountGroupLogo } from './logo.js';
 import { ensureSignupTables, mountPublicSignup, mountGroupSignup } from './signup.js';
 import { ensurePlans, gateState, mountGroupPlan, effectivePlanForGroup } from './plans.js';
 import { startAutoEndDay } from './autoEndDay.js';
@@ -55,13 +56,13 @@ const pub = express.Router({ mergeParams: true });
 pub.get('/info', async (req, res) => {
   try {
     const [rows] = await pool.query(
-      'SELECT g.id, g.name, g.pin_length, g.status, l.schedule FROM `groups` g LEFT JOIN group_listings l ON l.group_id = g.id WHERE g.id = ?',
+      'SELECT g.id, g.name, g.logo_at, g.pin_length, g.status, l.schedule FROM `groups` g LEFT JOIN group_listings l ON l.group_id = g.id WHERE g.id = ?',
       [req.params.gid]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'group_not_found' });
     let schedule = [];
     try { schedule = JSON.parse(rows[0].schedule || '[]'); } catch { /* ignore corrupt value */ }
-    res.json({ id: rows[0].id, name: rows[0].name, pinLength: rows[0].pin_length, suspended: rows[0].status === 'suspended', schedule });
+    res.json({ id: rows[0].id, name: rows[0].name, pinLength: rows[0].pin_length, suspended: rows[0].status === 'suspended', schedule, logoUrl: logoUrl(rows[0].id, rows[0].logo_at) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'server_error' });
@@ -72,7 +73,7 @@ pub.get('/info', async (req, res) => {
 pub.get('/queue', async (req, res) => {
   const gid = req.params.gid;
   try {
-    const [groupRows] = await pool.query('SELECT name, owner_id FROM `groups` WHERE id = ?', [gid]);
+    const [groupRows] = await pool.query('SELECT id, name, owner_id, logo_at FROM `groups` WHERE id = ?', [gid]);
     if (groupRows.length === 0) return res.status(404).json({ error: 'group_not_found' });
     if (!(await effectivePlanForGroup(gid)).plan.features.queueScreen) {
       return res.status(403).json({ error: 'plan_limit', message: 'แพ็กเกจของก๊วนนี้ไม่รองรับหน้าคิวสาธารณะ' });
@@ -81,7 +82,7 @@ pub.get('/queue', async (req, res) => {
       "SELECT state_key, state_value FROM system_states WHERE group_id = ? AND state_key IN ('members', 'courts', 'courtQueues', 'rankConfig')",
       [gid]
     );
-    const result = { groupName: groupRows[0].name };
+    const result = { groupName: groupRows[0].name, logoUrl: logoUrl(groupRows[0].id, groupRows[0].logo_at) };
     states.forEach(row => {
       try { result[row.state_key] = JSON.parse(row.state_value); } catch { /* ignore corrupt value */ }
     });
@@ -802,6 +803,7 @@ r.post('/state', async (req, res) => {
 
 // ตั้ง/เปลี่ยนชื่อก๊วน (ตั้งครั้งแรกตอนเข้าก๊วนที่เพิ่งสร้าง)
 mountGroupListing(r);
+mountGroupLogo(r);
 mountGroupPlan(r);
 mountGroupActivity(r);
 mountGroupSignup(r);

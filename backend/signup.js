@@ -1,3 +1,4 @@
+import { logoUrl } from './logo.js';
 import crypto from 'crypto';
 import { pool } from './db.js';
 import { effectivePlanForGroup } from './plans.js';
@@ -56,11 +57,11 @@ async function loadSignup(gid) {
 // สาธารณะ — ไม่ส่งเบอร์ติดต่อ/โทเคนยกเลิกของใครออกไป
 export function mountPublicSignup(pub) {
   pub.get('/signup', wrap(async (req, res) => {
-    const [[g]] = await pool.query('SELECT name, status FROM `groups` WHERE id = ?', [req.params.gid]);
+    const [[g]] = await pool.query('SELECT id, name, status, logo_at FROM `groups` WHERE id = ?', [req.params.gid]);
     if (!g || g.status === 'suspended') return res.status(404).json({ error: 'group_not_found' });
     const s = await loadSignup(req.params.gid);
     res.json({
-      groupName: g.name, open: s.open, capacity: s.capacity, title: s.title, note: s.note,
+      groupName: g.name, logoUrl: logoUrl(g.id, g.logo_at), open: s.open, capacity: s.capacity, title: s.title, note: s.note,
       entries: s.entries.map(({ id, name, status, position }) => ({ id, name, status, position })),
     });
   }));

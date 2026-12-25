@@ -5,16 +5,17 @@ interface Props {
   /** รูปต้นฉบับ (data URL จาก toWorkingImage) */
   src: string;
   title?: string;
+  /** ขนาดรูปที่บันทึก (px) */
+  size?: number;
   onDone: (avatar: string) => void;
   onCancel: () => void;
 }
 
 const VIEW = 260;      // ขนาดกรอบครอป (px บนจอ)
-const OUT = 160;       // ขนาดรูปที่บันทึก (px)
 const MAX_ZOOM = 4;
 
 // ขยับ (ลาก) และซูมรูปเพื่อกำหนดว่าจะให้ส่วนไหนของรูปเป็นรูปโปรไฟล์ แล้วบันทึกเป็น JPEG สี่เหลี่ยมจัตุรัสเล็ก ๆ
-export function AvatarCropper({ src, title = 'ขยับและซูมรูป', onDone, onCancel }: Props) {
+export function AvatarCropper({ src, title = 'ขยับและซูมรูป', size: OUT = 160, onDone, onCancel }: Props) {
   const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pos, setPos] = useState({ x: 0, y: 0 }); // มุมซ้ายบนของรูปเทียบกับกรอบ

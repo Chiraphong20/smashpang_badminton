@@ -7,7 +7,9 @@ import { getGroupId, groupUrl } from '../lib/api';
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
 interface Entry { id: string; name: string; status: 'confirmed' | 'waitlist'; position: number }
-interface Data { groupName: string; open: boolean; capacity: number; title: string; note: string; entries: Entry[] }
+import { GroupLogo } from './GroupLogo';
+
+interface Data { groupName: string; logoUrl?: string; open: boolean; capacity: number; title: string; note: string; entries: Entry[] }
 
 const mineKey = (gid: string) => `sp_signup_${gid}`;
 const readMine = (gid: string): { id: string; token: string } | null => { try { return JSON.parse(localStorage.getItem(mineKey(gid)) || 'null'); } catch { return null; } };
@@ -85,7 +87,8 @@ export function SignupPage() {
     <div className="min-h-screen bg-background p-4 sm:p-8">
       <div className="max-w-md mx-auto space-y-4">
         <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-on-surface/5 text-center space-y-2">
-          <div className="text-4xl text-primary"><Ico i={ShuttleIcon} /></div>
+          <GroupLogo name={data.groupName} url={data.logoUrl} className="w-20 h-20 mx-auto rounded-2xl"
+            fallback={<div className="text-4xl text-primary"><Ico i={ShuttleIcon} /></div>} />
           <h1 className="font-headline font-black text-2xl">{data.groupName}</h1>
           {data.title && <p className="font-bold text-primary">{data.title}</p>}
           {data.note && <p className="text-sm font-semibold text-on-surface/55 whitespace-pre-line">{data.note}</p>}
