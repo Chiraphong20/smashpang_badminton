@@ -4,6 +4,7 @@ import { pool } from './db.js';
 import { ensureSchema } from './schema.js';
 import { hashPin, verifyPin, issueToken, requireGroupAuth, requireOwnerRole, loginThrottle, recordLoginResult } from './auth.js';
 import { auth, me, admin, publicConfig } from './users.js';
+import { oauth } from './oauth.js';
 import { listings, mountGroupListing } from './listings.js';
 import { ensureSignupTables, mountPublicSignup, mountGroupSignup } from './signup.js';
 import { ensurePlans, gateState, mountGroupPlan, effectivePlanForGroup } from './plans.js';
@@ -40,6 +41,7 @@ app.get('/api/config', (req, res) => {
 
 mountSocialMedia(app);
 mountAdminSocial(admin);
+app.use('/api/auth', oauth); // /api/auth/line · /api/auth/facebook (+ /callback)
 app.use('/api/auth', auth);
 app.use('/api/me', me);
 app.use('/api/admin', admin);

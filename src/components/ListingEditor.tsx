@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Megaphone, Plus, Trash2, ImagePlus } from 'lucide-react';
 import { resizeToPoster } from '../lib/image';
 import { cn } from '../lib/utils';
-import { apiFetch, apiJson, DAY_NAMES, ListingSlot } from '../lib/api';
+import { apiFetch, apiJson, userApi, Me, DAY_NAMES, ListingSlot } from '../lib/api';
 import { RANKS } from '../types';
 
 interface Form {
@@ -57,7 +57,14 @@ export function ListingEditor() {
     apiFetch('/listing').then(async res => {
       if (res.ok) {
         const d = await res.json();
-        setForm({ ...EMPTY, ...d, schedule: d.schedule ?? [], levels: d.levels ?? [] });
+        let contact = d.contact || '';
+        if (!contact) {
+          // เติมช่องทางติดต่อจากข้อมูลผู้จัดที่ตั้งไว้ตอนสมัคร
+          const m = await userApi<Me>('/me').catch(() => null);
+          const c = m && m.ok ? m.data.contact : undefined;
+          if (c) contact = [c.line && c.showLine ? `LINE: ${c.line}` : '', c.phone && c.showPhone ? c.phone : ''].filter(Boolean).join(' / ');
+        }
+        setForm({ ...EMPTY, ...d, contact, schedule: d.schedule ?? [], levels: d.levels ?? [] });
       }
       setLoaded(true);
     }).catch(() => setLoaded(true));

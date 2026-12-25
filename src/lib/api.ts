@@ -1,5 +1,5 @@
 import type { SessionMode } from '../types';
-const API_BASE = import.meta.env.VITE_API_URL || '';
+export const API_BASE = import.meta.env.VITE_API_URL || '';
 
 const params = () => new URLSearchParams(window.location.search);
 
@@ -72,7 +72,8 @@ export async function fetchGroupInfo(gid: string): Promise<{ id: string; name: s
 }
 
 // ───────────────────────── บัญชีผู้ใช้ (เจ้าของก๊วน / แอดมินระบบ) ─────────────────────────
-export interface Me { id: string; email: string | null; username: string | null; displayName: string; role: 'owner' | 'admin'; status: string }
+export interface Me { id: string; email: string | null; username: string | null; displayName: string; role: 'owner' | 'admin'; status: string;
+  contact?: { name: string; phone: string; line: string; showPhone: boolean; showLine: boolean }; contactDone?: boolean }
 export interface MyGroup { id: string; name: string; status: string; createdAt: number; role?: 'owner' | 'helper'; ownerName?: string | null }
 
 const USER_TOKEN_KEY = 'sp_user_token';
@@ -80,11 +81,22 @@ export const getUserToken = (): string | null => { try { return localStorage.get
 export const setUserToken = (t: string) => { try { localStorage.setItem(USER_TOKEN_KEY, t); } catch { /* storage blocked */ } };
 export const clearUserToken = () => { try { localStorage.removeItem(USER_TOKEN_KEY); } catch { /* storage blocked */ } };
 
-export async function fetchConfig(): Promise<{ emailEnabled: boolean }> {
+export interface PublicConfig { emailEnabled: boolean; lineLogin?: boolean; facebookLogin?: boolean }
+export async function fetchConfig(): Promise<PublicConfig> {
   try {
     const res = await fetch(`${API_BASE}/api/config`);
     return res.ok ? await res.json() : { emailEnabled: false };
   } catch { return { emailEnabled: false }; }
+}
+
+// กลับจาก LINE/Facebook: token อยู่ใน #login=… → เก็บเข้า localStorage แล้วล้าง hash ออกจาก URL
+export function consumeLoginHash() {
+  try {
+    const m = /^#login=(.+)$/.exec(window.location.hash);
+    if (!m) return;
+    setUserToken(decodeURIComponent(m[1]));
+    window.history.replaceState(null, '', `${window.location.pathname}?account`);
+  } catch { /* ignore */ }
 }
 
 // เรียก API ที่ใช้ token ผู้ใช้ คืน { ok, status, data } เสมอ (ไม่ throw)

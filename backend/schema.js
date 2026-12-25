@@ -190,6 +190,13 @@ export async function ensureSchema() {
     if (rows.length === 0) await pool.query(`ALTER TABLE \`${table}\` ADD COLUMN ${ddl}`);
   };
   await addColumn('users', 'username', 'username VARCHAR(30) NULL UNIQUE');
+  await addColumn('users', 'facebook_id', 'facebook_id VARCHAR(64) NULL UNIQUE');
+  await addColumn('users', 'phone', 'phone VARCHAR(20) NULL');
+  await addColumn('users', 'contact_name', 'contact_name VARCHAR(60) NULL');
+  await addColumn('users', 'contact_line', 'contact_line VARCHAR(60) NULL');
+  await addColumn('users', 'show_phone', 'show_phone TINYINT(1) NOT NULL DEFAULT 1');
+  await addColumn('users', 'show_line', 'show_line TINYINT(1) NOT NULL DEFAULT 1');
+  await addColumn('users', 'contact_done', 'contact_done TINYINT(1) NOT NULL DEFAULT 0');
   await addColumn('groups', 'owner_id', 'owner_id VARCHAR(40) NULL');
   await addColumn('group_listings', 'poster', 'poster MEDIUMTEXT NULL');
   await addColumn('groups', 'status', "status ENUM('active', 'suspended') NOT NULL DEFAULT 'active'");

@@ -4,6 +4,7 @@ import { pool } from './db.js';
 import { hashPin, verifyPin, issueToken, issueUserToken, hashSecret, userIdFromRequest } from './auth.js';
 import { effectivePlan, usageFor, sanitizeOverrides, mountAdminPlans, monthStartMs } from './plans.js';
 import { emailEnabled, sendMail } from './mailer.js';
+import { oauthStatus } from './oauth.js';
 
 // ───────────────────────── ตั้งค่า (.env) ─────────────────────────
 // ADMIN_EMAIL : อีเมลที่สมัครแล้วจะได้เป็นแอดมินระบบ — ไม่มีการยืนยันอีเมลแล้ว จึงควรสมัครบัญชีนี้เป็นคนแรกทันทีหลังติดตั้ง
@@ -19,9 +20,10 @@ const PIN_RE = /^\d{4,8}$/;
 
 const newId = () => crypto.randomBytes(10).toString('hex');
 
-export const publicConfig = () => ({ emailEnabled: emailEnabled() });
+export const publicConfig = () => ({ emailEnabled: emailEnabled(), ...oauthStatus() });
 
-const userDto = (u) => ({ id: u.id, email: u.email, username: u.username, displayName: u.display_name, role: u.role, status: u.status });
+const userDto = (u) => ({ id: u.id, email: u.email, username: u.username, displayName: u.display_name, role: u.role, status: u.status,
+  contact: { name: u.contact_name || '', phone: u.phone || '', line: u.contact_line || '', showPhone: u.show_phone !== 0, showLine: u.show_line !== 0 }, contactDone: !!u.contact_done });
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((err) => {
   console.error(err);
@@ -84,38 +86,37 @@ const throttle = (max, windowMs) => (req, res, next) => {
 // ───────────────────────── /api/auth ─────────────────────────
 export const auth = express.Router();
 
-// สมัคร: ถ้าตั้ง RESEND_API_KEY → บัญชีรอยืนยัน + ส่ง OTP ทางอีเมล · ไม่ตั้ง = ใช้งานได้ทันทีและล็อกอินให้เลย
+// สมัคร: Username + รหัสผ่าน (อีเมล/เบอร์โทรไม่บังคับ) — ใช้งานและล็อกอินให้ทันที ไม่มีการยืนยัน OTP
 auth.post('/register', throttle(10, 60 * 60 * 1000), wrap(async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
   const username = String(req.body?.username || '').trim();
-  if (!EMAIL_RE.test(email) || email.length > 190) return res.status(400).json({ error: 'invalid_email' });
+  const phone = String(req.body?.phone || '').replace(/[^\d+]/g, '').slice(0, 20);
+  if (email && (!EMAIL_RE.test(email) || email.length > 190)) return res.status(400).json({ error: 'invalid_email' });
   if (password.length < 6 || password.length > 100) return res.status(400).json({ error: 'weak_password' });
   if (!USERNAME_RE.test(username)) return res.status(400).json({ error: 'invalid_username' });
+  if (phone && !/^\+?\d{9,15}$/.test(phone)) return res.status(400).json({ error: 'invalid_phone' });
 
-  const needOtp = emailEnabled();
-  const [nameTaken] = await pool.query('SELECT id FROM users WHERE username = ? AND email <> ?', [username, email]);
+  const [nameTaken] = await pool.query('SELECT id FROM users WHERE username = ? AND (email IS NULL OR email <> ?)', [username, email || '']);
   if (nameTaken.length > 0) return res.status(409).json({ error: 'username_taken' });
-  const [exist] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
   let user;
+  const exist = email ? (await pool.query('SELECT * FROM users WHERE email = ?', [email]))[0] : [];
   if (exist.length > 0) {
+    // บัญชีเก่าที่ค้างรอ OTP: ให้สมัครทับและเปิดใช้งานได้เลย · บัญชีที่ใช้งานแล้ว = อีเมลซ้ำ
     if (exist[0].status !== 'pending') return res.status(409).json({ error: 'email_taken' });
-    // ยังไม่ยืนยัน: ให้สมัครทับได้ (เฉพาะเจ้าของอีเมลที่กรอก OTP ได้เท่านั้นที่เปิดใช้บัญชีได้)
-    await pool.query("UPDATE users SET username = ?, display_name = ?, password_hash = ?, status = ? WHERE id = ?",
-      [username, username, hashPin(password), needOtp ? 'pending' : 'active', exist[0].id]);
-    user = { ...exist[0], display_name: username };
+    await pool.query("UPDATE users SET username = ?, display_name = ?, password_hash = ?, phone = ?, status = 'active' WHERE id = ?",
+      [username, username, hashPin(password), phone || null, exist[0].id]);
+    user = { id: exist[0].id };
   } else {
     const id = newId();
-    const role = email === ADMIN_EMAIL ? 'admin' : 'owner';
+    const role = email && email === ADMIN_EMAIL ? 'admin' : 'owner';
     await pool.query(
-      "INSERT INTO users (id, email, username, password_hash, display_name, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-      [id, email, username, hashPin(password), username, role, needOtp ? 'pending' : 'active', Date.now()]
+      "INSERT INTO users (id, email, username, password_hash, phone, display_name, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)",
+      [id, email || null, username, hashPin(password), phone || null, username, role, Date.now()]
     );
-    user = { id, email, display_name: username };
+    user = { id };
   }
-  if (!needOtp) return res.json({ ok: true, token: issueUserToken(user.id) });
-  try { await sendOtp(user); } catch (e) { console.error('OTP email failed:', e.message); return res.status(502).json({ error: 'email_failed', needsOtp: true, email }); }
-  res.json({ ok: true, needsOtp: true, email });
+  res.json({ ok: true, token: issueUserToken(user.id) });
 }));
 
 // ส่งรหัส OTP ใหม่ (รอ 60 วินาทีระหว่างครั้ง) — ตอบเหมือนกันเสมอ ไม่บอกว่าอีเมลนี้มีในระบบหรือไม่
@@ -203,8 +204,7 @@ auth.post('/login', throttle(15, 10 * 60 * 1000), wrap(async (req, res) => {
     return res.status(401).json({ error: 'wrong_credentials' });
   }
   if (user.status === 'pending') {
-    if (emailEnabled()) return res.status(403).json({ error: 'not_verified', email: user.email });
-    // ปิดการยืนยันอีเมลอยู่ — บัญชีที่ค้างรอยืนยันเปิดใช้งานให้เลย
+    // ไม่มีการยืนยัน OTP แล้ว — บัญชีเก่าที่ค้างรอยืนยันเปิดใช้งานให้เลย
     await pool.query("UPDATE users SET status = 'active' WHERE id = ?", [user.id]);
     user.status = 'active';
   }
@@ -217,6 +217,23 @@ export const me = express.Router();
 me.use(wrap(loadUser));
 
 me.get('/', (req, res) => res.json(userDto(req.user)));
+
+// ข้อมูลติดต่อของผู้จัด (กรอกหลังสมัคร/เข้าครั้งแรก — ข้ามได้)
+me.put('/contact', wrap(async (req, res) => {
+  const b = req.body || {};
+  if (b.skip) {
+    await pool.query('UPDATE users SET contact_done = 1 WHERE id = ?', [req.user.id]);
+    return res.json({ ok: true });
+  }
+  const name = String(b.name || '').trim().slice(0, 60);
+  const line = String(b.line || '').trim().slice(0, 60);
+  const phone = String(b.phone || '').replace(/[^\d+]/g, '');
+  if (phone && !/^\+?\d{9,15}$/.test(phone)) return res.status(400).json({ error: 'invalid_phone' });
+  await pool.query(
+    'UPDATE users SET contact_name = ?, phone = ?, contact_line = ?, show_phone = ?, show_line = ?, contact_done = 1 WHERE id = ?',
+    [name || null, phone || null, line || null, b.showPhone === false ? 0 : 1, b.showLine === false ? 0 : 1, req.user.id]);
+  res.json({ ok: true });
+}));
 
 me.get('/groups', wrap(async (req, res) => {
   const [rows] = await pool.query('SELECT id, name, status, created_at FROM `groups` WHERE owner_id = ? ORDER BY created_at DESC', [req.user.id]);

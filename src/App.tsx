@@ -9,8 +9,12 @@ import confetti from 'canvas-confetti';
 import { GroupEntry } from './components/GroupEntry';
 import { GroupGate } from './components/GroupGate';
 import { FindGroups } from './components/FindGroups';
+import { LegalPage, LEGAL_KEYS } from './components/LegalPage';
 import { Landing } from './components/Landing';
-import { apiFetch, apiJson, getGroupId, getToken, clearToken, clearUserToken, isQueueMode, isSignupMode, fetchGroupInfo, rememberGroup, groupUrl, formatSlot, ListingSlot, fetchPlan, PlanInfo, getGroupRole } from './lib/api';
+import { apiFetch, apiJson, getGroupId, getToken, clearToken, clearUserToken, isQueueMode, isSignupMode, fetchGroupInfo, rememberGroup, groupUrl, formatSlot, ListingSlot, fetchPlan, PlanInfo, getGroupRole, consumeLoginHash } from './lib/api';
+
+// กลับมาจากการเข้าสู่ระบบด้วย LINE/Facebook — เก็บ token ก่อนเรนเดอร์หน้าแรก
+consumeLoginHash();
 import { DashboardTab } from './components/DashboardTab';
 import { CourtsTab } from './components/CourtsTab';
 import { MembersTab } from './components/MembersTab';
@@ -77,6 +81,8 @@ export default function App() {
     });
   }, [gid]);
 
+  const legal = LEGAL_KEYS.find(k => new URLSearchParams(window.location.search).has(k));
+  if (legal) return <LegalPage kind={legal} />;
   if (new URLSearchParams(window.location.search).has('admin')) return <AdminPanel />;
   if (new URLSearchParams(window.location.search).has('find')) return <FindGroups />;
   if (!gid && !groupMissing && !['join', 'account', 'verify'].some(k => new URLSearchParams(window.location.search).has(k))) return <Landing />;
